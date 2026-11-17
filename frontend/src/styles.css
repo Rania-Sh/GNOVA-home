@@ -1,0 +1,22 @@
+:root { font-family: system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; color: #1f2937; background: #f3f6fb; }
+body { margin: 0; }
+.page { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { margin: 0; color: #1f3864; }
+.subtitle { margin: 4px 0 20px; color: #5b6472; }
+.card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.field { border: 0; padding: 0; margin: 0 0 18px; display: block; }
+legend, .label { font-weight: 600; margin-bottom: 8px; display: block; padding: 0; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice { min-height: 48px; padding: 10px 16px; border-radius: 12px; border: 2px solid #c7d2e5; background: #fff; font-size: 1rem; cursor: pointer; }
+.choice.selected { background: #dbe8ff; border-color: #2f5496; font-weight: 600; }
+.choice:disabled { opacity: 0.4; cursor: not-allowed; }
+.choice:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, .submit:focus-visible { outline: 3px solid #2f5496; outline-offset: 2px; }
+select, input, textarea { width: 100%; box-sizing: border-box; padding: 10px; font-size: 1rem; border-radius: 10px; border: 2px solid #c7d2e5; font-family: inherit; }
+.hint { display: block; margin-top: 6px; font-size: 0.875rem; color: #5b6472; }
+.submit { width: 100%; min-height: 52px; font-size: 1.1rem; font-weight: 600; color: #fff; background: #2f5496; border: 0; border-radius: 12px; cursor: pointer; }
+.submit:disabled { background: #a9b6cf; cursor: not-allowed; }
+.result { margin-top: 18px; padding: 12px 14px; border-radius: 10px; }
+.result.ok { background: #e7f5e6; }
+.result.error { background: #fdeaea; }
+.result p { margin: 6px 0; }
+.result pre { margin: 8px 0 0; font-size: 0.8rem; white-space: pre-wrap; word-break: break-word; }
