@@ -1,0 +1,262 @@
+openapi: 3.0.3
+info:
+  title: G-NOVA Home API - parent quick log
+  version: 0.1.0
+  description: 'One implemented endpoint: the parent quick log (includes "not today"). Synthetic data only.
+
+
+    Demo tokens: demo-parent-token, demo-therapist-token, demo-other-parent-token.
+
+    Demo child id: 11111111-1111-4111-8111-111111111111'
+servers:
+- url: http://localhost:8000/api/v1
+paths:
+  /children/{childId}/activity-logs:
+    post:
+      tags:
+      - Parent
+      summary: Quick activity log (includes "not today")
+      operationId: createActivityLog
+      description: Idempotent on client_id. Creates an EvidenceEntry with source_type=parent.
+      parameters:
+      - name: childId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivityLogCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Validation'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ActivityLogCreate:
+      type: object
+      properties:
+        mission_assignment_id:
+          type: string
+          format: uuid
+          nullable: true
+        occurrence:
+          type: string
+          enum:
+          - happened
+          - tried_and_stopped
+          - not_today
+          - no_opportunity
+        participation:
+          type: string
+          enum:
+          - independent
+          - with_help
+          - not_observed
+          - child_declined
+        comfort:
+          type: string
+          enum:
+          - comfortable
+          - mixed
+          - distressed
+          - not_sure
+        context:
+          type: array
+          items:
+            type: string
+            enum:
+            - typical_day
+            - tired
+            - routine_change
+            - noisy_environment
+            - other
+        not_today_reason:
+          type: string
+        note:
+          type: string
+          maxLength: 500
+        occurred_at:
+          type: string
+          format: date-time
+        client_id:
+          type: string
+      required:
+      - occurrence
+    EvidenceEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        child_id:
+          type: string
+          format: uuid
+        source_type:
+          $ref: '#/components/schemas/SourceType'
+        reporter_id:
+          type: string
+          format: uuid
+          nullable: true
+        kind:
+          type: string
+          enum:
+          - activity_log
+          - context_note
+          - journal_entry
+          - child_event
+          - clinic_observation
+          - clinic_metric
+        mission_assignment_id:
+          type: string
+          format: uuid
+          nullable: true
+        plan_version_id:
+          type: string
+          format: uuid
+          nullable: true
+        occurred_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        original_content:
+          type: object
+          additionalProperties: true
+          description: Never modified after creation.
+        structured_content:
+          type: object
+          additionalProperties: true
+          nullable: true
+        ai_transformation:
+          $ref: '#/components/schemas/AiTransformation'
+          nullable: true
+        certainty:
+          type: string
+          enum:
+          - reported
+          - observed
+          - measured
+          - unknown
+        reviewed:
+          type: boolean
+        reviewed_by:
+          type: string
+          format: uuid
+          nullable: true
+        has_correction:
+          type: boolean
+      required:
+      - id
+      - child_id
+      - source_type
+      - original_content
+    SourceType:
+      type: string
+      enum:
+      - clinician
+      - clinic_metric
+      - parent
+      - child
+      - ai
+      description: The five evidence sources that must never be merged (brief section 9.4).
+    AiTransformation:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+          - ai
+          - rule_based_fallback
+        evidence_label:
+          $ref: '#/components/schemas/EvidenceLabel'
+        confirmed_by:
+          type: string
+          format: uuid
+          nullable: true
+    EvidenceLabel:
+      type: string
+      enum:
+      - approved_plan_restatement
+      - ai_organized_awaiting_confirmation
+      - pattern_in_reported_data
+      - unapproved_suggestion_for_therapist
+      - clinician_approved
+      description: Mandatory label on every AI output (brief section 8.2).
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+      required:
+      - code
+      - message
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Role or child-link not permitted
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Not found (also returned when the child is not linked to the caller)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: State conflict (e.g. already approved, stale version)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Validation:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+security:
+- bearerAuth: []
