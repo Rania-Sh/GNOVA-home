@@ -123,7 +123,7 @@ export function createApp() {
 
   // Swagger UI for the two implemented endpoints: http://localhost:8000/docs
   const spec = YAML.parse(readFileSync(fileURLToPath(new URL('./openapi.yaml', import.meta.url)), 'utf8'));
-  app.use('/docs', swaggerUi.serve, swaggerUi.setup(spec));
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(spec, { swaggerOptions: { persistAuthorization: true } }));
 
   app.post('/api/v1/children/:childId/activity-logs', (req, res) => {
     // 1-3. who is calling? parents only, and only for a child linked to this parent
@@ -175,8 +175,10 @@ export function createApp() {
     requireRole(user, 'parent', 'therapist');
     const evidenceId = parse(z.string().uuid(), req.params.evidenceId);
     const entry = logs.get(evidenceId);
-    if (!entry) throw new ApiError(404, 'not_found', 'Evidence entry not found');
-    requireChildAccess(user, entry.child_id);
+    // Same 404 for "does not exist" and "not your child", so an unlinked user cannot tell which ids exist.
+    if (!entry || !LINKS.get(user.id)?.has(entry.child_id)) {
+      throw new ApiError(404, 'not_found', 'Evidence entry not found');
+    }
     recordAudit(user, 'evidence.read', entry.id);
     res.json(entry);
   });
