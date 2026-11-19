@@ -1,8 +1,9 @@
 openapi: 3.0.3
 info:
-  title: G-NOVA Home API - parent quick log
-  version: 0.1.0
-  description: 'One implemented endpoint: the parent quick log (includes "not today"). Synthetic data only.
+  title: G-NOVA Home API
+  version: 0.1.1
+  description: 'Implemented endpoints: the parent quick log (includes "not today") and reading a saved entry back.
+    Synthetic data only.
 
 
     Demo tokens: demo-parent-token, demo-therapist-token, demo-other-parent-token.
@@ -17,7 +18,16 @@ paths:
       - Parent
       summary: Quick activity log (includes "not today")
       operationId: createActivityLog
-      description: Idempotent on client_id. Creates an EvidenceEntry with source_type=parent.
+      description: 'Creates an EvidenceEntry with source_type=parent. Parents only, and only for a child linked
+        to the caller.
+
+
+        Safe retries (offline sync): if a log with the same client_id was already received for this child,
+        the API returns 409 with details.existing_id. The app should treat that as "already saved".
+
+
+        original_content stores exactly the fields the parent sent (empty fields left out). Unknown fields are
+        rejected with 422.'
       parameters:
       - name: childId
         in: path
@@ -31,6 +41,22 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ActivityLogCreate'
+            examples:
+              notToday:
+                summary: '"Not today" is a valid log'
+                value:
+                  occurrence: not_today
+                  not_today_reason: rushed morning
+              fullLog:
+                summary: Full log
+                value:
+                  occurrence: happened
+                  participation: with_help
+                  comfort: comfortable
+                  context:
+                  - noisy_environment
+                  note: She showed her help card at the zip.
+                  client_id: phone-123
       responses:
         '201':
           description: Created
@@ -47,7 +73,39 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/Conflict'
+          $ref: '#/components/responses/DuplicateClientId'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /evidence/{evidenceId}:
+    get:
+      tags:
+      - Evidence
+      summary: Get evidence entry with original content and provenance
+      operationId: getEvidence
+      description: For a parent or therapist linked to the entry's child. Every successful read is recorded
+        in the audit trail.
+      parameters:
+      - name: evidenceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Validation'
 components:
@@ -56,9 +114,19 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: The demo uses fixed tokens; the real system will issue JWTs from POST /auth/login.
   schemas:
     ActivityLogCreate:
       type: object
+      additionalProperties: false
+      description: 'Rules checked by the server besides the field types:
+
+        - participation cannot be independent or with_help when occurrence is not_today or no_opportunity
+        (team rule).
+
+        - not_today_reason is only allowed when occurrence is not_today.
+
+        - occurred_at cannot be in the future (5 minutes of clock difference allowed).'
       properties:
         mission_assignment_id:
           type: string
@@ -73,6 +141,7 @@ components:
           - no_opportunity
         participation:
           type: string
+          nullable: true
           enum:
           - independent
           - with_help
@@ -80,6 +149,8 @@ components:
           - child_declined
         comfort:
           type: string
+          nullable: true
+          description: The parent's view. The child's own report is stored separately (source_type=child).
           enum:
           - comfortable
           - mixed
@@ -97,14 +168,23 @@ components:
             - other
         not_today_reason:
           type: string
+          nullable: true
+          maxLength: 200
         note:
           type: string
+          nullable: true
           maxLength: 500
+          description: One optional sentence.
         occurred_at:
           type: string
           format: date-time
+          nullable: true
+          description: Defaults to the time the server receives the log.
         client_id:
           type: string
+          nullable: true
+          maxLength: 100
+          description: Idempotency key created on the phone, used for safe retries after offline use.
       required:
       - occurrence
     EvidenceEntry:
@@ -139,6 +219,7 @@ components:
           type: string
           format: uuid
           nullable: true
+          description: Always null in this demo (no plan data yet).
         occurred_at:
           type: string
           format: date-time
@@ -148,7 +229,7 @@ components:
         original_content:
           type: object
           additionalProperties: true
-          description: Never modified after creation.
+          description: Exactly what the reporter sent. Never modified after creation.
         structured_content:
           type: object
           additionalProperties: true
@@ -223,7 +304,7 @@ components:
       - message
   responses:
     BadRequest:
-      description: Invalid request
+      description: Request body is not valid JSON
       content:
         application/json:
           schema:
@@ -235,7 +316,7 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: Role or child-link not permitted
+      description: Role not permitted
       content:
         application/json:
           schema:
@@ -246,14 +327,20 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-    Conflict:
-      description: State conflict (e.g. already approved, stale version)
+    DuplicateClientId:
+      description: A log with this client_id was already received; details.existing_id is the saved entry
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PayloadTooLarge:
+      description: Request body is larger than 100kb
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
     Validation:
-      description: Validation error
+      description: Validation error (details.errors lists each problem with loc, message and type)
       content:
         application/json:
           schema:
