@@ -117,6 +117,13 @@ test('reading an entry: 401 without a token, 404 for an unlinked parent or an un
   assert.equal((await request(app).get('/api/v1/evidence/not-a-uuid').set(PARENT)).status, 422);
 });
 
+test('an unlinked parent gets the same 404 as for an id that does not exist', async () => {
+  const created = (await request(app).post(LOGS_URL).set(PARENT).send({ occurrence: 'happened' })).body;
+  const unlinked = await request(app).get(`/api/v1/evidence/${created.id}`).set(OTHER_PARENT);
+  const unknown = await request(app).get('/api/v1/evidence/99999999-9999-4999-8999-999999999999').set(OTHER_PARENT);
+  assert.deepEqual(unlinked.body, unknown.body);
+});
+
 // ---------- audit trail ----------
 
 test('creating and reading an entry are recorded in the audit trail; failed reads are not', async () => {
