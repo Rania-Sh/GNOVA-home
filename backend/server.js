@@ -1,4 +1,4 @@
-// G-NOVA Home - the ONE implemented API:
+
 //   POST /api/v1/children/:childId/activity-logs   (parent quick log, includes "not today")
 // Synthetic data only. Data lives in memory and is lost when the server restarts.
 import { randomUUID } from 'node:crypto';
@@ -10,13 +10,13 @@ import swaggerUi from 'swagger-ui-express';
 import YAML from 'yaml';
 import { z } from 'zod';
 
-// ---------- demo data ----------
+// demo data
 export const DEMO_CHILD_ID = '11111111-1111-4111-8111-111111111111';
 const PARENT_ID = '22222222-2222-4222-8222-222222222222';
 const THERAPIST_ID = '33333333-3333-4333-8333-333333333333';
 const OTHER_PARENT_ID = '44444444-4444-4444-8444-444444444444';
 
-// Demo login: the real system will use JWT (POST /auth/login). A Map, so "__proto__" can never match.
+// Demo login: the real system will use JWT (POST /auth/login). A Map, so "proto" can never match.
 const TOKENS = new Map([
   ['demo-parent-token', { id: PARENT_ID, role: 'parent' }],
   ['demo-therapist-token', { id: THERAPIST_ID, role: 'therapist' }],
@@ -36,7 +36,7 @@ export function resetData() {
   clientIds.clear();
 }
 
-// ---------- validation (matches ActivityLogCreate in openapi.yaml) ----------
+// validation (matches ActivityLogCreate in openapi.yaml)
 const ActivityLogCreate = z
   .object({
     mission_assignment_id: z.string().uuid().nullable().optional(),
@@ -56,7 +56,7 @@ const ActivityLogCreate = z
     }
   });
 
-// ---------- errors: one format { code, message, details } ----------
+// errors: one format { code, message, details }
 class ApiError extends Error {
   constructor(status, code, message, details = {}) {
     super(message);
@@ -73,7 +73,7 @@ function parse(schema, data) {
   return r.data;
 }
 
-// ---------- app ----------
+// app
 export function createApp() {
   const app = express();
   app.use(cors({ origin: ['http://localhost:5173'] }));
@@ -129,7 +129,7 @@ export function createApp() {
   });
 
   app.use((req, res) => res.status(404).json({ code: 'not_found', message: 'Route not found', details: {} }));
-  // eslint-disable-next-line no-unused-vars
+  // eslintdisablenextline no-unused-vars
   app.use((err, req, res, next) => {
     if (err instanceof ApiError) return res.status(err.status).json({ code: err.code, message: err.message, details: err.details });
     if (err?.type === 'entity.parse.failed') return res.status(400).json({ code: 'bad_request', message: 'Request body is not valid JSON', details: {} });
