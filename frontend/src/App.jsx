@@ -82,8 +82,14 @@ export default function App() {
 
   return (
     <main className="page">
-      <h1>G-NOVA Home</h1>
-      <p className="subtitle">Parent quick log. Demo with synthetic data only.</p>
+      <header className="brand">
+        {/* The logo file is public/logo.png. Replace that file with your logo (same name). */}
+        <img src="/logo.png" alt="G-NOVA logo" className="brand-logo" />
+        <div>
+          <h1>G-NOVA Home</h1>
+          <p className="subtitle">Parent quick log. Demo with synthetic data only.</p>
+        </div>
+      </header>
       <form onSubmit={submit} className="card">
         <label className="field">
           <span className="label">Demo user</span>

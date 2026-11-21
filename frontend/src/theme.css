@@ -1,0 +1,35 @@
+/* G-NOVA brand theme. All colors of the app come from here.
+   Change a color in this file and it changes everywhere. */
+:root {
+  /* ---- Brand palette (from the G-NOVA color guide) ---- */
+  --logo-blue: #5267d8;            /* G-NOVA lettering, gradient start */
+  --logo-purple: #9c6fe6;          /* G-NOVA lettering, gradient end */
+  --periwinkle: #8375e1;           /* blue-purple transition */
+  --brain-blue: #4e67b1;           /* brain illustration, deeper tones */
+  --soft-blue: #8da6d6;            /* brain illustration, lighter tones */
+  --light-lavender-blue: #a2b7e1;  /* soft highlights */
+
+  /* ---- Logo gradient: Logo Blue -> Periwinkle -> Logo Purple ---- */
+  --logo-gradient: linear-gradient(90deg, var(--logo-blue), var(--periwinkle), var(--logo-purple));
+
+  /* ---- How the app uses the palette ---- */
+  --color-primary: var(--logo-blue);          /* main buttons (white text, contrast 4.9:1) */
+  --color-primary-hover: var(--brain-blue);
+  --color-heading: var(--brain-blue);
+  --color-border: var(--soft-blue);
+  --color-selected-bg: rgba(162, 183, 225, 0.35); /* Light Lavender Blue, soft */
+  --color-selected-border: var(--brain-blue);
+  --color-focus: var(--logo-blue);
+
+  /* ---- Neutrals (not from the guide, chosen for readability) ---- */
+  --color-text: #1f2937;
+  --color-text-muted: #4b5563;
+  --color-page-bg: #f4f6fc;
+  --color-card-bg: #ffffff;
+  --color-ok-bg: #e7f5e6;
+  --color-error-bg: #fdeaea;
+  --color-disabled: #b8c2dc;
+
+  /* ---- Logo size ---- */
+  --logo-height: 56px;
+}
