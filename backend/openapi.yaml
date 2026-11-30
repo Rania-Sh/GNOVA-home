@@ -436,9 +436,9 @@ paths:
   /children/{childId}/avatar:
     get:
       tags: [Nova]
-      summary: (planned) Get Nova settings
+      summary: Get Nova settings
       operationId: getAvatarSettings
-      x-implemented: false
+      description: Parents linked to the child only. A child with no saved settings gets the defaults.
       parameters:
       - $ref: '#/components/parameters/ChildId'
       responses:
@@ -456,9 +456,10 @@ paths:
           $ref: '#/components/responses/NotFound'
     put:
       tags: [Nova]
-      summary: (planned) Update Nova settings (voice input, talking speed, text, sound, animation)
+      summary: Update Nova settings (voice input, talking speed, text, sound, animation)
       operationId: updateAvatarSettings
-      x-implemented: false
+      description: 'Every field is optional: fields that are left out keep their current value. character is read-only
+        (only "nova" is accepted). Unknown fields are rejected with 422. Parents linked to the child only.'
       parameters:
       - $ref: '#/components/parameters/ChildId'
       requestBody:
@@ -487,9 +488,8 @@ paths:
   /children/{childId}/avatar/phrase-pack:
     get:
       tags: [Nova]
-      summary: (planned) Download the approved phrase pack for the child
+      summary: Download the approved phrase pack for the child
       operationId: getPhrasePack
-      x-implemented: false
       description: 'Only status=approved phrases. Each phrase lists the words the child can answer with
         (expected_words), each with a picture for tapping. Cached on the device; no AI call at runtime.
         language and reading_level default to the child''s accessibility profile.'

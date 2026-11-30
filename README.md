@@ -1,7 +1,12 @@
 # G-NOVA Home - one implemented API
 
-**Implemented endpoint:** `POST /api/v1/children/{childId}/activity-logs`
-(the parent quick log, including "not today"). Synthetic data only.
+**Implemented endpoints:** `POST /api/v1/children/{childId}/activity-logs`
+(the parent quick log, including "not today"), `GET /api/v1/evidence/{evidenceId}`, and for Nova
+`GET`/`PUT /api/v1/children/{childId}/avatar` and `GET /api/v1/children/{childId}/avatar/phrase-pack`.
+Synthetic data only.
+
+Child Mode code layout: shared helpers (errors, login, access checks) in `backend/http.js`,
+one file per feature in `backend/routes/` (e.g. `routes/nova.js`), tests next to them (`nova.test.js`).
 
 * `backend/`  Node.js + Express. All logic is in `server.js`; API description in `openapi.yaml`; tests in `server.test.js`.
   Database: `db.js` (connection), `db/schema.sql` (Child Mode tables), `db/seed.sql` (synthetic demo data).
