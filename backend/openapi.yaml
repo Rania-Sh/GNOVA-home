@@ -115,12 +115,14 @@ paths:
   /children/{childId}/today:
     get:
       tags: [Child Mode]
-      summary: (planned) My Day - Now / Next / Later
+      summary: My Day - Now / Next / Later
       operationId: getToday
-      x-implemented: false
-      description: 'Called from Child Mode with the parent session token. Returns today''s items from the parent''s
-        weekly plan, each with its Plan B. Until the weekly plan (Parent Mode) exists, items come from the child''s
-        routines for today''s day type.'
+      description: 'Parents only (Child Mode runs in the parent session). Until the weekly plan (Parent Mode) exists,
+        Now / Next / Later are the next steps of one routine: the child''s routine for today''s day type (weekday or
+        weekend, in the family time zone APP_TIME_ZONE, weekend days WEEKEND_DAYS), else a weekday routine; morning
+        routines first. Steps done or skipped in today''s runs are left out. plan_b is null until the weekly plan
+        exists. plan_changed_today is true when the routine was edited today. routine_id is the routine to start a
+        run on; run_id is today''s run in progress, if any.'
       parameters:
       - $ref: '#/components/parameters/ChildId'
       responses:
@@ -139,9 +141,8 @@ paths:
   /children/{childId}/routines:
     get:
       tags: [Child Mode]
-      summary: (planned) List routines
+      summary: List routines
       operationId: listRoutines
-      x-implemented: false
       description: Parent or therapist linked to the child. Steps are returned in order.
       parameters:
       - $ref: '#/components/parameters/ChildId'
@@ -162,9 +163,8 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       tags: [Child Mode]
-      summary: (planned) Create routine
+      summary: Create routine
       operationId: createRoutine
-      x-implemented: false
       description: 'Parents create family routines freely (origin=family). Setting goal_id (a clinical link)
         requires a therapist; a parent sending goal_id gets 403. A routine created by a therapist has origin=clinician.'
       parameters:
@@ -206,11 +206,13 @@ paths:
   /routines/{routineId}:
     patch:
       tags: [Child Mode]
-      summary: (planned) Update routine / reorder steps
+      summary: Update routine / reorder steps
       operationId: updateRoutine
-      x-implemented: false
-      description: 'Parents can rename, reorder or substitute steps. Adding or changing goal_id needs a therapist
-        (403 for a parent). When steps are sent, they replace the whole list; steps keep their id when it is sent.'
+      description: 'Every field is optional; send at least one. Parents can rename, reorder or substitute steps,
+        also on a therapist routine. Adding or changing goal_id needs a therapist (403 for a parent). When steps are
+        sent they replace the whole list: a step sent with its id is updated and keeps its id, a step without an id
+        is new, a current step left out is removed. Removed steps are kept in the database (with their history),
+        only hidden. A step id from another routine is 422.'
       parameters:
       - $ref: '#/components/parameters/RoutineId'
       requestBody:
@@ -238,11 +240,11 @@ paths:
           $ref: '#/components/responses/Validation'
     delete:
       tags: [Child Mode]
-      summary: (planned) Delete routine
+      summary: Delete routine
       operationId: deleteRoutine
-      x-implemented: false
       description: 'Parents can delete only family routines they created (origin=family). Routines from the
-        therapist (origin=clinician, linked to a goal) can be deleted only by a therapist; otherwise 403.'
+        therapist (origin=clinician) can be deleted only by a therapist; otherwise 403. Team decision: a therapist
+        can delete only clinician routines. The routine is hidden, not erased: its runs and step history stay.'
       parameters:
       - $ref: '#/components/parameters/RoutineId'
       responses:
@@ -947,6 +949,8 @@ components:
           nullable: true
         plan_changed_today: {type: boolean}
         low_stimulation: {type: boolean}
+        routine_id: {type: string, format: uuid, nullable: true, description: 'Team addition: the routine to start a run on.'}
+        run_id: {type: string, format: uuid, nullable: true, description: 'Team addition: today''s run in progress, if any.'}
     RoutineStep:
       type: object
       additionalProperties: false

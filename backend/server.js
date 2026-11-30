@@ -2,6 +2,8 @@
 //   POST /api/v1/children/:childId/activity-logs   (parent quick log, includes "not today")
 //   GET  /api/v1/evidence/:evidenceId              (read a saved entry back)
 //   Nova (routes/nova.js): GET/PUT /children/:childId/avatar, GET /children/:childId/avatar/phrase-pack
+//   Routines + My Day (routes/routines.js): GET /children/:childId/today,
+//     GET/POST /children/:childId/routines, PATCH/DELETE /routines/:routineId
 // Synthetic data only.
 // Users and child links come from the database (db/seed.sql). Activity logs and the audit trail are still
 // kept in memory (lost on restart): their tables are not part of the Child Mode schema yet.
@@ -16,6 +18,7 @@ import { z } from 'zod';
 import { isLinkedToChild } from './db.js';
 import { ApiError, asyncRoute, authenticate, parse, requireChildAccess, requireRole } from './http.js';
 import { novaRoutes } from './routes/nova.js';
+import { routineRoutes } from './routes/routines.js';
 
 export { DEMO_CHILD_ID } from './http.js';
 
@@ -142,6 +145,7 @@ export function createApp() {
 
   // Child Mode and Nova endpoints (one file per feature in routes/)
   app.use('/api/v1', novaRoutes());
+  app.use('/api/v1', routineRoutes());
 
   app.use((req, res) => res.status(404).json({ code: 'not_found', message: 'Route not found', details: {} }));
   // eslint-disable-next-line no-unused-vars

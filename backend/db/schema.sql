@@ -126,22 +126,37 @@ CREATE TABLE IF NOT EXISTS routines (
   goal_id     uuid,                                -- goals table comes with Therapist Mode (no FK yet)
   created_by  uuid REFERENCES users(id) ON DELETE SET NULL,
   created_at  timestamptz NOT NULL DEFAULT now(),
-  updated_at  timestamptz NOT NULL DEFAULT now()
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  deleted_at  timestamptz                          -- DELETE /routines/{id} hides it; runs and step history stay
 );
 CREATE INDEX IF NOT EXISTS routines_child_idx ON routines (child_id);
 
 -- RoutineStep (spec 4.2). Own table because step events and child events reference a step id.
+-- A step removed in PATCH /routines/{id} is kept with removed_at set and position NULL, so the history
+-- of what the child did on it is never lost (the unique position rule ignores NULLs).
 CREATE TABLE IF NOT EXISTS routine_steps (
   id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   routine_id     uuid NOT NULL REFERENCES routines(id) ON DELETE CASCADE,
-  position       integer NOT NULL CHECK (position >= 1),       -- spec: order
+  position       integer CHECK (position >= 1),                -- spec: order; NULL once removed
   label          text NOT NULL,
   symbol         text,
   image_url      text,
   audio_url      text,
   timer_seconds  integer CHECK (timer_seconds > 0),
-  CONSTRAINT routine_steps_position_unique UNIQUE (routine_id, position) DEFERRABLE INITIALLY DEFERRED
+  removed_at     timestamptz,
+  CONSTRAINT routine_steps_position_unique UNIQUE (routine_id, position) DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT routine_steps_removed_no_position CHECK ((removed_at IS NULL) = (position IS NOT NULL))
 );
+
+-- Upgrade for databases created before deleted_at / removed_at existed (safe to run again).
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+ALTER TABLE routine_steps ADD COLUMN IF NOT EXISTS removed_at timestamptz;
+ALTER TABLE routine_steps ALTER COLUMN position DROP NOT NULL;
+DO $$ BEGIN
+  ALTER TABLE routine_steps ADD CONSTRAINT routine_steps_removed_no_position
+    CHECK ((removed_at IS NULL) = (position IS NOT NULL));
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- RoutineRun (spec 4.2)
 CREATE TABLE IF NOT EXISTS routine_runs (
@@ -274,3 +289,4 @@ BEGIN
 END $$;
 
 COMMIT;
+
