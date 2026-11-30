@@ -259,10 +259,10 @@ paths:
   /routines/{routineId}/runs:
     post:
       tags: [Child Mode]
-      summary: (planned) Start routine run
+      summary: Start routine run
       operationId: startRoutineRun
-      x-implemented: false
-      description: Parent session only (Child Mode runs inside it).
+      description: 'Parent session only (Child Mode runs inside it). Starting a run stops the routine''s other run in
+        progress (status stopped), so there is one current run per routine. A deleted routine is 404.'
       parameters:
       - $ref: '#/components/parameters/RoutineId'
       requestBody:
@@ -291,11 +291,13 @@ paths:
   /routine-runs/{runId}/steps/{stepId}/events:
     post:
       tags: [Child Mode]
-      summary: (planned) Step action - done / need help / skip
+      summary: Step action - done / need help / skip
       operationId: createStepEvent
-      x-implemented: false
-      description: 'need_help and skip are never recorded as failure. Idempotent on client_id (409 with
-        details.existing_id). The step must belong to the run''s routine (otherwise 404).'
+      description: 'Parent session only. need_help and skip are never recorded as failure. Idempotent on client_id
+        (409 with details.existing_id). The step must belong to the run''s routine (otherwise 404); a step removed
+        since the run started still counts. When every current step has a done or skip in the run, the run becomes
+        finished. Late events (offline) on a finished or stopped run are still saved. occurred_at defaults to now
+        and cannot be in the future.'
       parameters:
       - name: runId
         in: path
