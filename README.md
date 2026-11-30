@@ -4,7 +4,28 @@
 (the parent quick log, including "not today"). Synthetic data only.
 
 * `backend/`  Node.js + Express. All logic is in `server.js`; API description in `openapi.yaml`; tests in `server.test.js`.
+  Database: `db.js` (connection), `db/schema.sql` (Child Mode tables), `db/seed.sql` (synthetic demo data).
 * `frontend/` React (Vite). One screen in `src/App.jsx` that calls the endpoint.
+
+## Database (PostgreSQL on Neon)
+
+1. Create `backend/.env` (never commit it) with one line:
+   ```
+   DATABASE_URL=postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=verify-full
+   ```
+2. Create the tables and the demo data (safe to run again):
+   ```bash
+   cd backend
+   npm install
+   npm run db:setup      # = db:schema + db:seed
+   ```
+
+The seed uses the same ids as the demo tokens: child Maya `11111111-1111-4111-8111-111111111111`,
+Dad (`demo-parent-token`, linked), Lina (`demo-therapist-token`, linked) and an unlinked parent
+(`demo-other-parent-token`). It also adds two morning routines, 16 approved Nova phrases (+1 draft) and two garden flowers.
+
+The Child Mode and Nova endpoints are in `openapi.yaml` marked **(planned)**: that is the contract the
+frontend and backend build against. They are not implemented yet.
 
 ## Run
 
@@ -12,6 +33,7 @@ Terminal 1:
 ```bash
 cd backend
 npm install
+npm run db:setup   # first time only
 npm start
 ```
 Terminal 2:
@@ -47,6 +69,9 @@ npm test
 6. 201 and a saved evidence entry with `source_type = parent`; the submitted content is kept unchanged in `original_content`.
 
 ## Simplified for now
-Data is stored in memory (lost on restart) and login uses fixed demo tokens. Next steps: a database and JWT login.
+Login uses fixed demo tokens; the user and the child links behind them are read from the database.
+Activity logs and the audit trail are still kept in memory (lost on restart), because their tables are not part of
+the Child Mode schema yet. Tests read the seeded users, so run `npm run db:setup` before `npm test`.
+Next steps: the Child Mode endpoints, then JWT login.
 One validation rule is a team decision, not from the product brief: when `occurrence` is `not_today` or
 `no_opportunity`, `participation` cannot be `independent` or `with_help`.
