@@ -1,6 +1,10 @@
 // G-NOVA Home - implemented APIs:
 //   POST /api/v1/children/:childId/activity-logs   (parent quick log, includes "not today")
 //   GET  /api/v1/evidence/:evidenceId              (read a saved entry back)
+//   Child voice + garden (routes/childEvents.js): POST/GET /children/:childId/child-events,
+//     GET /children/:childId/achievements
+//   Parent gate (routes/parentGate.js): PUT /me/parent-gate/pin, POST /me/parent-gate/verify
+//   Phrase library for therapists (routes/avatarPhrases.js): GET/POST /avatar-phrases, POST .../approve, .../retire
 //   Nova (routes/nova.js): GET/PUT /children/:childId/avatar, GET /children/:childId/avatar/phrase-pack
 // Synthetic data only.
 // Users and child links come from the database (db/seed.sql). Activity logs and the audit trail are still
@@ -15,6 +19,9 @@ import YAML from 'yaml';
 import { z } from 'zod';
 import { isLinkedToChild } from './db.js';
 import { ApiError, asyncRoute, authenticate, parse, requireChildAccess, requireRole } from './http.js';
+import { childEventRoutes } from './routes/childEvents.js';
+import { avatarPhraseRoutes } from './routes/avatarPhrases.js';
+import { parentGateRoutes } from './routes/parentGate.js';
 import { novaRoutes } from './routes/nova.js';
 
 export { DEMO_CHILD_ID } from './http.js';
@@ -141,6 +148,9 @@ export function createApp() {
   }));
 
   // Child Mode and Nova endpoints (one file per feature in routes/)
+  app.use('/api/v1', childEventRoutes());
+  app.use('/api/v1', parentGateRoutes());
+  app.use('/api/v1', avatarPhraseRoutes());
   app.use('/api/v1', novaRoutes());
 
   app.use((req, res) => res.status(404).json({ code: 'not_found', message: 'Route not found', details: {} }));

@@ -79,6 +79,27 @@ npm test
 5. 409 if the same `client_id` was already sent (safe retries).
 6. 201 and a saved evidence entry with `source_type = parent`; the submitted content is kept unchanged in `original_content`.
 
+## Child Mode: the child's voice and the garden
+* `POST /api/v1/children/{childId}/child-events`: Maya's answer or action with Nova (help, break, stop, yes,
+  not_yet, dont_want, liked_it, okay, not_for_me, good, tired, too_loud, need_space), by voice or tap.
+  Only the matched word is stored, never audio. Safe retries with `client_id` (409).
+* `GET /api/v1/children/{childId}/child-events`: newest first, paged with `next_cursor`.
+* `GET /api/v1/children/{childId}/achievements`: the garden. Speaking up, feelings, "I liked it" and done grow a
+  flower, at most one per kind of moment per day; no scores or streaks. A hidden garden returns an empty list.
+
+## Child Mode: the parent gate
+* `PUT /api/v1/me/parent-gate/pin`: set or change the PIN (4 to 8 digits, stored only as a hash; easy PINs such
+  as 1111 or 1234 are refused).
+* `POST /api/v1/me/parent-gate/verify`: a right PIN returns a `gate_token` (5 minutes) to leave Child Mode.
+  A wrong PIN is `verified: false`; after 5 wrong PINs the gate locks for 5 minutes.
+  Optional: set `GATE_TOKEN_SECRET` in `backend/.env` so gate tokens survive a server restart.
+
+## Nova: the phrase library (therapist)
+* `GET /api/v1/avatar-phrases`: list (filters `status`, `trigger`, `language`; paged with `next_cursor`).
+* `POST /api/v1/avatar-phrases`: a new phrase, always a draft (at most 5 answer words).
+* `POST /api/v1/avatar-phrases/{phraseId}/approve` and `/retire`: draft -> approved -> retired. Only approved
+  phrases reach a child's phrase pack. Swagger: authorize with `demo-therapist-token`.
+
 ## Simplified for now
 Login uses fixed demo tokens; the user and the child links behind them are read from the database.
 Activity logs and the audit trail are still kept in memory (lost on restart), because their tables are not part of
