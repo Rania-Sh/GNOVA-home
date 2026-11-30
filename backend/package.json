@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "test": "node --env-file-if-exists=.env --test",
+    "test": "node --env-file-if-exists=.env --import ./use-test-db.js --test",
     "db:schema": "node --env-file-if-exists=.env db/run-sql.js schema.sql",
     "db:seed": "node --env-file-if-exists=.env db/run-sql.js seed.sql",
-    "db:setup": "npm run db:schema && npm run db:seed"
+    "db:setup": "npm run db:schema && npm run db:seed",
+    "db:setup:test": "node --env-file-if-exists=.env --import ./use-test-db.js db/run-sql.js schema.sql && node --env-file-if-exists=.env --import ./use-test-db.js db/run-sql.js seed.sql"
   },
   "dependencies": {
     "cors": "^2.8.5",

@@ -9,16 +9,22 @@
 
 ## Database (PostgreSQL on Neon)
 
-1. Create `backend/.env` (never commit it) with one line:
+There are two databases (Neon branches): **main** for running the app and demos, and **test**, which
+`npm test` uses, so tests can write data without filling the demo database.
+
+1. Create `backend/.env` (never commit it) with two lines:
    ```
-   DATABASE_URL=postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=verify-full
+   DATABASE_URL=postgresql://...        # Neon main branch
+   DATABASE_URL_TEST=postgresql://...   # Neon test branch (Neon console > Branches > Create branch)
    ```
 2. Create the tables and the demo data (safe to run again):
    ```bash
    cd backend
    npm install
-   npm run db:setup      # = db:schema + db:seed
+   npm run db:setup        # main branch: db:schema + db:seed
+   npm run db:setup:test   # test branch: the same, needed after schema changes
    ```
+`npm test` refuses to run if `DATABASE_URL_TEST` is missing or is the same as `DATABASE_URL`.
 
 The seed uses the same ids as the demo tokens: child Maya `11111111-1111-4111-8111-111111111111`,
 Dad (`demo-parent-token`, linked), Lina (`demo-therapist-token`, linked) and an unlinked parent
@@ -71,7 +77,7 @@ npm test
 ## Simplified for now
 Login uses fixed demo tokens; the user and the child links behind them are read from the database.
 Activity logs and the audit trail are still kept in memory (lost on restart), because their tables are not part of
-the Child Mode schema yet. Tests read the seeded users, so run `npm run db:setup` before `npm test`.
+the Child Mode schema yet. Tests read the seeded users from the test branch, so run `npm run db:setup:test` once before `npm test`.
 Next steps: the Child Mode endpoints, then JWT login.
 One validation rule is a team decision, not from the product brief: when `occurrence` is `not_today` or
 `no_opportunity`, `participation` cannot be `independent` or `with_help`.
