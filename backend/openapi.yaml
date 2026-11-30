@@ -520,9 +520,9 @@ paths:
   /avatar-phrases:
     get:
       tags: [Nova]
-      summary: (planned) List phrase library (therapist)
+      summary: List phrase library (therapist)
       operationId: listAvatarPhrases
-      x-implemented: false
+      description: 'Therapists only. The library is shared by all children. Newest first, paged with next_cursor.'
       parameters:
       - $ref: '#/components/parameters/Limit'
       - $ref: '#/components/parameters/Cursor'
@@ -551,9 +551,10 @@ paths:
           $ref: '#/components/responses/Validation'
     post:
       tags: [Nova]
-      summary: (planned) Create phrase draft (therapist)
+      summary: Create phrase draft (therapist)
       operationId: createAvatarPhrase
-      x-implemented: false
+      description: 'Therapists only. A new phrase is always a draft; it reaches a child only after approve.
+        At most 5 answer words, each only once.'
       requestBody:
         required: true
         content:
@@ -578,9 +579,9 @@ paths:
   /avatar-phrases/{phraseId}/approve:
     post:
       tags: [Nova]
-      summary: (planned) Approve phrase - human approval before it reaches a child (therapist)
+      summary: Approve phrase - human approval before it reaches a child (therapist)
       operationId: approveAvatarPhrase
-      x-implemented: false
+      description: 'Therapists only. Only a draft can be approved; records approved_by and approved_at.'
       parameters:
       - $ref: '#/components/parameters/PhraseId'
       responses:
@@ -596,12 +597,20 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The phrase's status does not allow this (code invalid_status; status only moves forward)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/Validation'
   /avatar-phrases/{phraseId}/retire:
     post:
       tags: [Nova]
-      summary: (planned) Retire phrase (therapist)
+      summary: Retire phrase (therapist)
       operationId: retireAvatarPhrase
-      x-implemented: false
+      description: 'Therapists only. A draft or approved phrase can be retired; it then leaves every phrase pack.'
       parameters:
       - $ref: '#/components/parameters/PhraseId'
       responses:
@@ -617,6 +626,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The phrase's status does not allow this (code invalid_status; status only moves forward)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/Validation'
   # ---------------- Parent gate (spec 3.2) - planned ----------------
   /me/parent-gate/pin:
     put:

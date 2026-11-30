@@ -94,6 +94,12 @@ npm test
   A wrong PIN is `verified: false`; after 5 wrong PINs the gate locks for 5 minutes.
   Optional: set `GATE_TOKEN_SECRET` in `backend/.env` so gate tokens survive a server restart.
 
+## Nova: the phrase library (therapist)
+* `GET /api/v1/avatar-phrases`: list (filters `status`, `trigger`, `language`; paged with `next_cursor`).
+* `POST /api/v1/avatar-phrases`: a new phrase, always a draft (at most 5 answer words).
+* `POST /api/v1/avatar-phrases/{phraseId}/approve` and `/retire`: draft -> approved -> retired. Only approved
+  phrases reach a child's phrase pack. Swagger: authorize with `demo-therapist-token`.
+
 ## Simplified for now
 Login uses fixed demo tokens; the user and the child links behind them are read from the database.
 Activity logs and the audit trail are still kept in memory (lost on restart), because their tables are not part of
