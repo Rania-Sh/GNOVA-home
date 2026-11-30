@@ -621,10 +621,10 @@ paths:
   /me/parent-gate/pin:
     put:
       tags: [Child Mode]
-      summary: (planned) Set or change the parent-gate PIN
+      summary: Set or change the parent-gate PIN
       operationId: setParentGatePin
-      x-implemented: false
-      description: Parents only. The PIN is stored hashed.
+      description: 'Parents only. 4 to 8 digits, stored only as a salted hash. Team decision: PINs a child can guess
+        easily (all the same digit, or in a row like 1234 / 4321) are refused with 422. Setting a PIN lifts any lock.'
       requestBody:
         required: true
         content:
@@ -645,11 +645,12 @@ paths:
   /me/parent-gate/verify:
     post:
       tags: [Child Mode]
-      summary: (planned) Verify PIN to leave Child Mode
+      summary: Verify PIN to leave Child Mode
       operationId: verifyParentGatePin
-      x-implemented: false
-      description: 'Returns verified=false (not an error) for a wrong PIN. A correct PIN returns a short-lived
-        gate_token (minutes) that allows leaving Child Mode.'
+      description: 'Parents only. A wrong PIN is not an error: verified=false. After 5 wrong PINs in a row the gate is
+        locked for 5 minutes; while locked every try returns verified=false with locked_until, without checking the
+        PIN. A correct PIN resets the count and returns gate_token, valid for 5 minutes, that allows leaving Child
+        Mode. 409 pin_not_set when no PIN was set yet.'
       requestBody:
         required: true
         content:
@@ -669,6 +670,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: No PIN set yet (code pin_not_set)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
           $ref: '#/components/responses/Validation'
 components:
@@ -1171,6 +1178,7 @@ components:
       properties:
         verified: {type: boolean}
         gate_token: {type: string, description: Short-lived token (minutes) allowing exit from Child Mode.}
+        locked_until: {type: string, format: date-time, description: 'Set while the gate is locked after 5 wrong PINs.'}
   responses:
     BadRequest:
       description: Request body is not valid JSON

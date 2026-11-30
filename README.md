@@ -87,6 +87,13 @@ npm test
 * `GET /api/v1/children/{childId}/achievements`: the garden. Speaking up, feelings, "I liked it" and done grow a
   flower, at most one per kind of moment per day; no scores or streaks. A hidden garden returns an empty list.
 
+## Child Mode: the parent gate
+* `PUT /api/v1/me/parent-gate/pin`: set or change the PIN (4 to 8 digits, stored only as a hash; easy PINs such
+  as 1111 or 1234 are refused).
+* `POST /api/v1/me/parent-gate/verify`: a right PIN returns a `gate_token` (5 minutes) to leave Child Mode.
+  A wrong PIN is `verified: false`; after 5 wrong PINs the gate locks for 5 minutes.
+  Optional: set `GATE_TOKEN_SECRET` in `backend/.env` so gate tokens survive a server restart.
+
 ## Simplified for now
 Login uses fixed demo tokens; the user and the child links behind them are read from the database.
 Activity logs and the audit trail are still kept in memory (lost on restart), because their tables are not part of

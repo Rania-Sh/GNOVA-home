@@ -59,9 +59,14 @@ CREATE TABLE IF NOT EXISTS users (
   role                  text NOT NULL CHECK (role IN ('parent', 'therapist', 'admin')),
   preferred_language    text CHECK (preferred_language IN ('en', 'ar', 'he')),
   parent_gate_pin_hash  text,                     -- PIN to leave Child Mode (hashed, never plain)
+  parent_gate_failed_attempts integer NOT NULL DEFAULT 0 CHECK (parent_gate_failed_attempts >= 0),
+  parent_gate_locked_until    timestamptz,        -- after 5 wrong PINs the gate locks for a few minutes
   created_at            timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT users_gate_pin_parents_only CHECK (parent_gate_pin_hash IS NULL OR role = 'parent')
 );
+-- Upgrade for databases created before the gate lock existed (safe to run again).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS parent_gate_failed_attempts integer NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS parent_gate_locked_until timestamptz;
 
 -- Child (spec 4.2)
 CREATE TABLE IF NOT EXISTS children (
