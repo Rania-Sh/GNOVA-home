@@ -2,8 +2,13 @@
 
 **Implemented endpoints:** `POST /api/v1/children/{childId}/activity-logs`
 (the parent quick log, including "not today"), `GET /api/v1/evidence/{evidenceId}`, and for Nova
-`GET`/`PUT /api/v1/children/{childId}/avatar` and `GET /api/v1/children/{childId}/avatar/phrase-pack`.
+`GET`/`PUT /api/v1/children/{childId}/avatar` and `GET /api/v1/children/{childId}/avatar/phrase-pack`,
+and for routines and My Day `GET /api/v1/children/{childId}/today`, `GET`/`POST /api/v1/children/{childId}/routines`,
+`PATCH`/`DELETE /api/v1/routines/{routineId}`.
 Synthetic data only.
+
+My Day uses the family's time zone and weekend days. Defaults: `APP_TIME_ZONE=Asia/Jerusalem`,
+`WEEKEND_DAYS=fri,sat`; add either line to `backend/.env` to change it.
 
 Child Mode code layout: shared helpers (errors, login, access checks) in `backend/http.js`,
 one file per feature in `backend/routes/` (e.g. `routes/nova.js`), tests next to them (`nova.test.js`).
@@ -86,3 +91,4 @@ the Child Mode schema yet. Tests read the seeded users from the test branch, so 
 Next steps: the Child Mode endpoints, then JWT login.
 One validation rule is a team decision, not from the product brief: when `occurrence` is `not_today` or
 `no_opportunity`, `participation` cannot be `independent` or `with_help`.
+
