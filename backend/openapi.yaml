@@ -327,13 +327,15 @@ paths:
   /children/{childId}/child-events:
     post:
       tags: [Child Mode]
-      summary: (planned) Child answer or action with Nova
+      summary: Child answer or action with Nova
       operationId: createChildEvent
-      x-implemented: false
-      description: 'help, break, stop, done, yes, not_yet, dont_want, liked_it, okay, not_for_me and the feelings
-        good, tired, too_loud, need_space. Voice or tap (input_method). Only the matched word is stored, never
-        audio. dont_want starts the parent''s Plan B. help, break and stop are never recorded as failure.
-        Stored with source_type=child. Idempotent on client_id (409).'
+      description: 'Parent session only (Child Mode runs inside it). help, break, stop, done, yes, not_yet, dont_want,
+        liked_it, okay, not_for_me and the feelings good, tired, too_loud, need_space. Voice or tap (input_method,
+        default tap). Only the matched word is stored, never audio. dont_want starts the parent''s Plan B (comes with
+        the weekly plan). help, break and stop are never recorded as failure. Stored with source_type=child.
+        Idempotent on client_id (409 with details.existing_id). routine_step_id must be a step of this child''s
+        routines (422). Speaking up, feelings, "I liked it" and done grow a garden flower, at most one per label per
+        day (family time zone); the response returns it as new_achievement, or null.'
       parameters:
       - $ref: '#/components/parameters/ChildId'
       requestBody:
@@ -362,7 +364,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ChildEvent'
+                $ref: '#/components/schemas/ChildEventCreated'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -377,11 +379,10 @@ paths:
           $ref: '#/components/responses/Validation'
     get:
       tags: [Child Mode]
-      summary: (planned) List child events (child perspective)
+      summary: List child events (child perspective)
       operationId: listChildEvents
-      x-implemented: false
-      description: 'Newest first. A therapist sees them only when the family consented to
-        share_child_voice_with_clinician (until the consent table exists: parents only).'
+      description: 'Newest first, paged with next_cursor. A therapist sees them only when the family consented to
+        share_child_voice_with_clinician; until the consent table exists, therapists get 403.'
       parameters:
       - $ref: '#/components/parameters/ChildId'
       - $ref: '#/components/parameters/Limit'
@@ -410,11 +411,11 @@ paths:
   /children/{childId}/achievements:
     get:
       tags: [Child Mode]
-      summary: (planned) My Progress Garden
+      summary: My Progress Garden
       operationId: listAchievements
-      x-implemented: false
-      description: 'Child-facing, shown in Child Mode (parent session). Returns an empty list when the garden is
-        hidden (accessibility profile show_garden=false). No streaks, scores or rankings.'
+      description: 'Child-facing, shown in Child Mode (parent session). Oldest first: the garden grows left to right.
+        Returns an empty list when the garden is hidden (accessibility profile show_garden=false); the flowers are
+        kept. No streaks, scores or rankings.'
       parameters:
       - $ref: '#/components/parameters/ChildId'
       responses:
@@ -1040,6 +1041,16 @@ components:
         routine_step_id: {type: string, format: uuid, nullable: true}
         source_type: {type: string, enum: [child]}
         occurred_at: {type: string, format: date-time}
+    ChildEventCreated:
+      description: 'ChildEvent plus the garden flower it grew (team addition), so Nova can say "a new flower grew".'
+      allOf:
+      - $ref: '#/components/schemas/ChildEvent'
+      - type: object
+        properties:
+          new_achievement:
+            allOf:
+            - $ref: '#/components/schemas/Achievement'
+            nullable: true
     ChildEventPage:
       type: object
       properties:

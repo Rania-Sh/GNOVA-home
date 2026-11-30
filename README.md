@@ -79,6 +79,14 @@ npm test
 5. 409 if the same `client_id` was already sent (safe retries).
 6. 201 and a saved evidence entry with `source_type = parent`; the submitted content is kept unchanged in `original_content`.
 
+## Child Mode: the child's voice and the garden
+* `POST /api/v1/children/{childId}/child-events`: Maya's answer or action with Nova (help, break, stop, yes,
+  not_yet, dont_want, liked_it, okay, not_for_me, good, tired, too_loud, need_space), by voice or tap.
+  Only the matched word is stored, never audio. Safe retries with `client_id` (409).
+* `GET /api/v1/children/{childId}/child-events`: newest first, paged with `next_cursor`.
+* `GET /api/v1/children/{childId}/achievements`: the garden. Speaking up, feelings, "I liked it" and done grow a
+  flower, at most one per kind of moment per day; no scores or streaks. A hidden garden returns an empty list.
+
 ## Simplified for now
 Login uses fixed demo tokens; the user and the child links behind them are read from the database.
 Activity logs and the audit trail are still kept in memory (lost on restart), because their tables are not part of
