@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TALK_FRAMES, renderNova } from './NovaFaces.jsx';
 import Icon from './icons.jsx';
 import { useChild } from './ctx.js';
-import { verifyPin } from './api.js';
+import { savePin, verifyPin } from './api.js';
 import { canListen, listen } from './voice.js';
 import { wordsOf } from './phrases.js';
 import { t } from './ui.js';
@@ -152,29 +152,57 @@ export function Stage({ mood = 'happy', phrase, oldPhrase, words, onPick, ack, c
   );
 }
 
-// Keypad to leave Child Mode or open Settings. The PIN is checked on the server (stored hashed).
+// Keypad to leave Child Mode or open Settings. Only the server can open it (the PIN is stored hashed there).
+// Steps: 'enter' the PIN. If the server says no PIN exists yet, the parent first chooses one: 'create', then 'confirm'.
 export function PinGate({ onSuccess, onCancel }) {
   const { lang } = useChild();
   const ui = t(lang);
   const [pin, setPin] = useState('');
-  const [bad, setBad] = useState(false);
-  const add = (d) => { setBad(false); setPin((p) => (p.length < 8 ? p + d : p)); };
+  const [step, setStep] = useState('enter');
+  const [first, setFirst] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const add = (d) => { setMsg(''); setPin((p) => (p.length < 8 ? p + d : p)); };
+  const title = { enter: ui.enterCode, create: ui.gate.choose, confirm: ui.gate.repeat }[step];
+
   async function submit() {
-    if (pin.length < 4) return;
-    if (await verifyPin(pin)) onSuccess(); else { setBad(true); setPin(''); }
+    if (pin.length < 4 || busy) return;
+    const typed = pin;
+    setPin('');
+    setBusy(true);
+    try {
+      if (step === 'enter') {
+        const r = await verifyPin(typed);
+        if (r.verified) return onSuccess();
+        if (r.reason === 'pin_not_set') { setStep('create'); return undefined; }
+        setMsg(r.reason ? ui.gate[r.reason] : ui.wrong);
+      } else if (step === 'create') {
+        setFirst(typed);
+        setStep('confirm');
+      } else {
+        if (typed !== first) { setStep('create'); setMsg(ui.gate.differ); return undefined; }
+        const s = await savePin(typed);
+        if (s.ok) return onSuccess(); // the parent just chose the code, so the gate opens
+        setStep('create');
+        setMsg(ui.gate[s.reason === 'too_easy' ? 'tooEasy' : s.reason]);
+      }
+    } finally {
+      setBusy(false);
+    }
+    return undefined;
   }
   return (
     <div className="gate" role="dialog" aria-modal="true" aria-label={ui.grownup}>
       <div className="gatebox">
         <Icon name="lock" size={36} />
-        <h2>{ui.enterCode}</h2>
+        <h2>{title}</h2>
         <div className="dots" aria-live="polite">{pin.split('').map((_, i) => <i key={i} />)}</div>
-        {bad && <p className="bad" role="alert">{ui.wrong}</p>}
+        {msg && <p className="bad" role="alert">{msg}</p>}
         <div className="pad">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button key={d} onClick={() => add(d)}>{d}</button>)}
           <button className="alt" onClick={onCancel}>{ui.cancel}</button>
           <button onClick={() => add('0')}>0</button>
-          <button className="alt go" onClick={submit} disabled={pin.length < 4}>{ui.ok}</button>
+          <button className="alt go" onClick={submit} disabled={pin.length < 4 || busy}>{ui.ok}</button>
         </div>
       </div>
     </div>

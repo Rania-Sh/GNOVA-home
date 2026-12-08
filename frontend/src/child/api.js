@@ -59,10 +59,34 @@ export const stepEvent = (runId, stepId, action) =>
 export const childEvent = (type, { word, method = 'tap', stepId } = {}) =>
   send('POST', `${base}/child-events`, { type, input_method: method, said_word: word || undefined, routine_step_id: stepId || undefined, occurred_at: now() });
 
+// Checks the grown-up PIN on the server. Only the server decides: a wrong PIN, no connection or an error never
+// opens the gate. Returns { verified, gateToken?, lockedUntil?, reason? }
+//   reason: 'pin_not_set' (no PIN yet: ask the parent to choose one) · 'offline' · 'unavailable'
+// The demo PIN works only on a developer machine (npm run dev) when the server has no gate endpoint at all (404).
 export async function verifyPin(pin) {
+  let res;
   try {
-    const { status, data } = await rawCall('POST', '/me/parent-gate/verify', { pin });
-    if (status === 200) return Boolean(data?.verified);
-  } catch { /* offline */ }
-  return pin === DEMO_PIN; // endpoint not built yet: demo PIN
+    res = await rawCall('POST', '/me/parent-gate/verify', { pin });
+  } catch {
+    return { verified: false, reason: 'offline' };
+  }
+  const { status, data } = res;
+  if (status === 200) return { verified: data?.verified === true, gateToken: data?.gate_token, lockedUntil: data?.locked_until };
+  if (status === 409 && data?.code === 'pin_not_set') return { verified: false, reason: 'pin_not_set' };
+  if (status === 404 && import.meta.env.DEV) return { verified: pin === DEMO_PIN, demo: true };
+  return { verified: false, reason: 'unavailable' };
+}
+
+// Sets the grown-up PIN (first time, when the server says no PIN is set yet). Returns { ok, reason? }
+//   reason: 'too_easy' (the server refuses PINs like 1234 or 1111) · 'offline' · 'unavailable'
+export async function savePin(pin) {
+  let res;
+  try {
+    res = await rawCall('PUT', '/me/parent-gate/pin', { pin });
+  } catch {
+    return { ok: false, reason: 'offline' };
+  }
+  if (res.status === 204) return { ok: true };
+  if (res.status === 422) return { ok: false, reason: 'too_easy' };
+  return { ok: false, reason: 'unavailable' };
 }
