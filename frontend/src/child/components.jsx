@@ -8,11 +8,13 @@ import { wordsOf } from './phrases.js';
 import { t } from './ui.js';
 
 // Nova the bunny, one of her 5 moods: happy, excited (proud), kind (listening), curious, calm.
-// While she speaks, her mouth moves (closed / half open / open), unless movement is off or the device asks for less motion.
+// While she speaks, her mouth moves (closed / half open / open), unless movement is off, the calm view is on,
+// or the device asks for less motion.
 export function Nova({ mood = 'happy', size = 300 }) {
-  const { avatar, speaking } = useChild();
+  const { avatar, speaking, lowStim } = useChild();
   const [frame, setFrame] = useState(0);
-  const talking = Boolean(speaking) && avatar.animation_level !== 'off';
+  const motion = lowStim ? 'off' : avatar.animation_level || 'normal';
+  const talking = Boolean(speaking) && motion !== 'off';
   useEffect(() => {
     setFrame(0);
     const lessMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -22,7 +24,7 @@ export function Nova({ mood = 'happy', size = 300 }) {
   }, [talking]);
   if (avatar.enabled === false) return null;
   return (
-    <div className={`nova anim-${avatar.animation_level || 'normal'}`}>
+    <div className={`nova anim-${motion}`}>
       <svg viewBox="0 0 220 230" width={size} height={size * 1.045} role="img" aria-label={`${avatar.name || 'Nova'}`}>
         {renderNova(mood, talking ? TALK_FRAMES[frame] : undefined)}
       </svg>
@@ -109,9 +111,10 @@ export function AlwaysBar() {
 }
 
 export function TopBar() {
-  const { today, go, askGate, lang, screen } = useChild();
+  const { today, go, askGate, lang, screen, lowStim } = useChild();
   const ui = t(lang);
-  const chips = [today?.now, today?.next, today?.later].filter(Boolean);
+  // calm view: only "Now" (fewer things on screen)
+  const chips = (lowStim ? [today?.now] : [today?.now, today?.next, today?.later]).filter(Boolean);
   return (
     <header className="top">
       <nav className="day" aria-label="Today">
@@ -132,10 +135,10 @@ export function TopBar() {
 
 // The common layout: top bar, Nova + her bubble, answer bar, Help/Break/Stop.
 export function Stage({ mood = 'happy', phrase, oldPhrase, words, onPick, ack, children, calm = false, bare = false }) {
-  const { nudge } = useChild();
+  const { nudge, lowStim } = useChild();
   const list = words ?? wordsOf(phrase);
   return (
-    <div className={'app' + (calm ? ' calm' : '')}>
+    <div className={'app' + (calm ? ' calm' : '') + (lowStim ? ' lowstim' : '')}>
       {!bare && <TopBar />}
       <section className="stage">
         <Nova mood={mood} />

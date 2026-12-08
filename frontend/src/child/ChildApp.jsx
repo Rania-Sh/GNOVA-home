@@ -62,6 +62,7 @@ export default function ChildApp() {
 
   const api = useMemo(() => ({
     pack, avatar, today, lang: language, screen, nudge, speaking, go, speakPhrase,
+    lowStim: today?.low_stimulation === true, // calm view, set in the child's accessibility profile
     setAvatar, setLanguage: (l) => { localStorage.setItem('gnova.lang', l); loadPack(l); },
     setToday,
     refreshToday: async () => { const td = await getToday(); setToday(td.data); return td.data; },
