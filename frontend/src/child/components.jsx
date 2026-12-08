@@ -162,11 +162,21 @@ export function PinGate({ onSuccess, onCancel }) {
   const [first, setFirst] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState(null); // after 5 wrong PINs the server locks the gate for a few minutes
   const add = (d) => { setMsg(''); setPin((p) => (p.length < 8 ? p + d : p)); };
   const title = { enter: ui.enterCode, create: ui.gate.choose, confirm: ui.gate.repeat }[step];
 
+  // Unlock the keypad by itself when the lock ends.
+  useEffect(() => {
+    if (!lockedUntil) return undefined;
+    const id = setTimeout(() => setLockedUntil(null), Math.max(0, lockedUntil - Date.now()) + 500);
+    return () => clearTimeout(id);
+  }, [lockedUntil]);
+  const lockText = lockedUntil
+    && ui.gate.locked(new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }).format(lockedUntil));
+
   async function submit() {
-    if (pin.length < 4 || busy) return;
+    if (pin.length < 4 || busy || lockedUntil) return;
     const typed = pin;
     setPin('');
     setBusy(true);
@@ -174,6 +184,7 @@ export function PinGate({ onSuccess, onCancel }) {
       if (step === 'enter') {
         const r = await verifyPin(typed);
         if (r.verified) return onSuccess();
+        if (r.lockedUntil) { setLockedUntil(new Date(r.lockedUntil)); setMsg(''); return undefined; }
         if (r.reason === 'pin_not_set') { setStep('create'); return undefined; }
         setMsg(r.reason ? ui.gate[r.reason] : ui.wrong);
       } else if (step === 'create') {
@@ -197,12 +208,12 @@ export function PinGate({ onSuccess, onCancel }) {
         <Icon name="lock" size={36} />
         <h2>{title}</h2>
         <div className="dots" aria-live="polite">{pin.split('').map((_, i) => <i key={i} />)}</div>
-        {msg && <p className="bad" role="alert">{msg}</p>}
+        {(lockText || msg) && <p className="bad" role="alert">{lockText || msg}</p>}
         <div className="pad">
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button key={d} onClick={() => add(d)}>{d}</button>)}
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button key={d} onClick={() => add(d)} disabled={!!lockedUntil}>{d}</button>)}
           <button className="alt" onClick={onCancel}>{ui.cancel}</button>
-          <button onClick={() => add('0')}>0</button>
-          <button className="alt go" onClick={submit} disabled={pin.length < 4 || busy}>{ui.ok}</button>
+          <button onClick={() => add('0')} disabled={!!lockedUntil}>0</button>
+          <button className="alt go" onClick={submit} disabled={pin.length < 4 || busy || !!lockedUntil}>{ui.ok}</button>
         </div>
       </div>
     </div>

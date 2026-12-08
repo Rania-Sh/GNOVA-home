@@ -76,5 +76,6 @@ button:focus-visible { outline: 4px solid var(--blue); outline-offset: 3px; }
 .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
 .pad button { min-height: 64px; border: 0; border-radius: 16px; background: var(--mint-2); font-size: 26px; font-weight: 600; color: var(--ink); }
 .pad .alt { font-size: 16px; background: var(--cream); } .pad .go { background: var(--teal); color: #fff; } .pad .go:disabled { opacity: .4; }
+.pad button:disabled { opacity: .4; cursor: default; } /* keypad locked after 5 wrong PINs */
 
 @media (max-width: 900px) { .nova { width: 160px; } .say p { font-size: 22px; } .answers { flex-direction: column; align-items: stretch; } .mic { width: auto; } }
