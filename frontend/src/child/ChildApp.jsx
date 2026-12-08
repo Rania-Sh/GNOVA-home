@@ -50,6 +50,8 @@ export default function ChildApp() {
   const api = useMemo(() => ({
     pack, avatar, today, lang: language, screen, nudge, speaking, go, speakPhrase,
     setAvatar, setLanguage: (l) => { localStorage.setItem('gnova.lang', l); loadPack(l); },
+    setToday,
+    refreshToday: async () => { const td = await getToday(); setToday(td.data); return td.data; },
     replay: speakPhrase,
     cueAllowed: () => Date.now() - lastCue.current >= (pack?.rules?.min_seconds_between_cues ?? 8) * 1000,
     noMatch: () => { const p = pickPhrase(pack, 'voice_no_match'); if (p) { setNudge(p); speakPhrase(p); } },

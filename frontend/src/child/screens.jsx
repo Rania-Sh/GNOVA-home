@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Stage } from './components.jsx';
 import Icon from './icons.jsx';
 import { useChild } from './ctx.js';
-import { getAchievements, getRoutine, saveAvatar, startRun, stepEvent } from './api.js';
+import { continueRoutine, getAchievements, saveAvatar, stepEvent } from './api.js';
 import { pickPhrase, wordsOf } from './phrases.js';
 import { t } from './ui.js';
 
@@ -22,11 +22,14 @@ export function MyDay() {
   const c = useChild();
   const phrase = useSay('routine_start');
   const [waiting, setWaiting] = useState(false);
+  useEffect(() => { c.refreshToday(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- Now / Next / Later up to date
   async function pick(w, method) {
     c.log(w.action, w, method);
     if (w.action === 'yes') {
-      const routine = await getRoutine();
-      c.go('routine', { routine, run: await startRun(routine.id), index: 0 });
+      // continue where Maya stopped today (the step she is on, today's run), instead of starting again at step 1
+      const { routine, run, index, today } = await continueRoutine();
+      if (today) c.setToday(today);
+      c.go('routine', { routine, run, index });
     } else if (w.action === 'dont_want') c.go('planb');
     else setWaiting(true); // "Not yet": no pressure, Nova just waits (calm)
   }

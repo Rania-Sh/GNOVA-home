@@ -26,9 +26,25 @@ export const getPhrasePack = (language) => read(`${base}/avatar/phrase-pack${lan
 export const getAvatar = () => read(`${base}/avatar`, 'avatar', MOCK_AVATAR);
 export const getToday = () => read(`${base}/today`, 'today', MOCK_TODAY);
 export const getAchievements = () => read(`${base}/achievements`, 'achievements', MOCK_ACHIEVEMENTS);
-export async function getRoutine() {
+// The routine My Day points to (today.routine_id); without one, the weekday morning routine.
+export async function getRoutine(routineId) {
   const { data } = await read(`${base}/routines`, 'routines', [MOCK_ROUTINE]);
-  return data.find((r) => r.type === 'morning' && r.day_type === 'weekday') || data[0] || MOCK_ROUTINE;
+  return (routineId && data.find((r) => r.id === routineId))
+    || data.find((r) => r.type === 'morning' && r.day_type === 'weekday') || data[0] || MOCK_ROUTINE;
+}
+
+// Where to continue today's routine, from My Day: the routine, the step Maya is on, and today's run.
+// Steps already done or skipped today are not repeated; a run in progress is continued instead of starting a new one.
+export async function continueRoutine() {
+  const { data: today } = await getToday();
+  const routine = await getRoutine(today?.routine_id);
+  const sameRoutine = !today?.routine_id || today.routine_id === routine.id;
+  const nowId = sameRoutine && today?.now?.kind === 'routine_step' ? today.now.id : null;
+  const at = nowId ? routine.steps.findIndex((s) => s.id === nowId) : 0;
+  const run = sameRoutine && today?.run_id
+    ? { id: today.run_id, routine_id: routine.id, status: 'in_progress' }
+    : await startRun(routine.id);
+  return { routine, run, index: Math.max(0, at), today };
 }
 
 export async function saveAvatar(changes) {
