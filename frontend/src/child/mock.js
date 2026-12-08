@@ -1,6 +1,8 @@
 // Stand-in data for endpoints the backend hasn't built yet (and for when the server is off).
 // Shapes match openapi.yaml, so removing a mock later changes nothing in the screens.
-export const DEMO_PIN = '1234'; // demo only: the real PIN lives hashed in users.parent_gate_pin_hash
+// Demo PIN: accepted ONLY on a developer machine (npm run dev) when the server has no gate endpoint (404).
+// Never in a built app. The real PIN lives hashed in users.parent_gate_pin_hash.
+export const DEMO_PIN = '1234';
 
 const W = {
   yes: { word: 'Yes', picture: 'check', action: 'yes' },

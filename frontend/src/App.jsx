@@ -1,146 +1,15 @@
-// Parent quick log screen. Calls the one implemented API: POST /api/v1/children/{childId}/activity-logs
-import { useRef, useState } from 'react';
-
-const DEMO_CHILD_ID = '11111111-1111-4111-8111-111111111111';
-const DEMO_USERS = [
-  { label: 'Parent (linked to the child)', token: 'demo-parent-token' },
-  { label: 'Therapist (not allowed to log)', token: 'demo-therapist-token' },
-  { label: 'Other parent (not linked)', token: 'demo-other-parent-token' },
-  { label: 'Not signed in', token: '' },
-];
-const OCCURRENCE = [['happened', 'We did it'], ['tried_and_stopped', 'Tried, then stopped'], ['not_today', 'Not today'], ['no_opportunity', 'No opportunity']];
-const PARTICIPATION = [['independent', 'On their own'], ['with_help', 'With help'], ['not_observed', "Didn't see"], ['child_declined', 'Child declined']];
-const COMFORT = [['comfortable', 'Comfortable'], ['mixed', 'Mixed'], ['distressed', 'Distressed'], ['not_sure', 'Not sure']];
-const CONTEXT = [['typical_day', 'Typical day'], ['tired', 'Tired'], ['routine_change', 'Change in routine'], ['noisy_environment', 'Noisy place'], ['other', 'Other']];
-
-// Same rule as the backend: if nothing happened, participation can't be independent / with_help.
-const NOTHING_HAPPENED = ['not_today', 'no_opportunity'];
-const NEEDS_ACTIVITY = ['independent', 'with_help'];
-
-function Choice({ legend, options, value, onChange, disabledValues = [] }) {
-  return (
-    <fieldset className="field">
-      <legend>{legend}</legend>
-      <div className="choices">
-        {options.map(([val, label]) => (
-          <button key={val} type="button" className={'choice' + (value === val ? ' selected' : '')}
-            aria-pressed={value === val} disabled={disabledValues.includes(val)}
-            onClick={() => onChange(value === val ? null : val)}>
-            {label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+// Child Mode is the default screen. The parent's quick log stays available at #/parent-log
+// (this is also where "exit Child Mode" with the parent PIN leads).
+import { useEffect, useState } from 'react';
+import ChildApp from './child/ChildApp.jsx';
+import ParentQuickLog from './ParentQuickLog.jsx';
 
 export default function App() {
-  const [token, setToken] = useState(DEMO_USERS[0].token);
-  const [occurrence, setOccurrence] = useState(null);
-  const [participation, setParticipation] = useState(null);
-  const [comfort, setComfort] = useState(null);
-  const [context, setContext] = useState([]);
-  const [reason, setReason] = useState('');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(null);
-  const clientId = useRef(crypto.randomUUID()); // same id on a retry, new id after a success
-
-  function pickOccurrence(value) {
-    setOccurrence(value);
-    if (NOTHING_HAPPENED.includes(value) && NEEDS_ACTIVITY.includes(participation)) setParticipation(null);
-  }
-
-  async function submit(e) {
-    e.preventDefault();
-    if (!occurrence) return;
-    setBusy(true);
-    const body = {
-      occurrence, participation, comfort, context,
-      not_today_reason: occurrence === 'not_today' && reason.trim() ? reason.trim() : null,
-      note: note.trim() || null,
-      client_id: clientId.current,
-    };
-    try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(`/api/v1/children/${DEMO_CHILD_ID}/activity-logs`, { method: 'POST', headers, body: JSON.stringify(body) });
-      const data = await res.json().catch(() => null);
-      setResult({ status: res.status, data });
-      if (res.status === 201) {
-        clientId.current = crypto.randomUUID();
-        setOccurrence(null); setParticipation(null); setComfort(null); setContext([]); setReason(''); setNote('');
-      }
-    } catch {
-      setResult({ status: 0, data: { code: 'network_error', message: 'Could not reach the server. Is the backend running?' } });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const blocked = NOTHING_HAPPENED.includes(occurrence) ? NEEDS_ACTIVITY : [];
-
-  return (
-    <main className="page">
-      <header className="brand">
-        {/* The logo file is public/logo.png. Replace that file with your logo (same name). */}
-        <img src="/logo.png" alt="G-NOVA logo" className="brand-logo" />
-        <div>
-          <h1>G-NOVA Home</h1>
-          <p className="subtitle">Parent quick log. Demo with synthetic data only.</p>
-        </div>
-      </header>
-      <form onSubmit={submit} className="card">
-        <label className="field">
-          <span className="label">Demo user</span>
-          <select value={token} onChange={(e) => setToken(e.target.value)}>
-            {DEMO_USERS.map((u) => <option key={u.label} value={u.token}>{u.label}</option>)}
-          </select>
-        </label>
-
-        <Choice legend="What happened?" options={OCCURRENCE} value={occurrence} onChange={pickOccurrence} />
-        {occurrence === 'not_today' && (
-          <label className="field">
-            <span className="label">Reason (optional)</span>
-            <input value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="For example: rushed morning" />
-            <span className="hint">"Not today" is a valid answer. Nothing is marked as failed.</span>
-          </label>
-        )}
-        <Choice legend="Child participation" options={PARTICIPATION} value={participation} onChange={setParticipation} disabledValues={blocked} />
-        <Choice legend="Comfort" options={COMFORT} value={comfort} onChange={setComfort} />
-
-        <fieldset className="field">
-          <legend>Context</legend>
-          <div className="choices">
-            {CONTEXT.map(([val, label]) => (
-              <button key={val} type="button" className={'choice' + (context.includes(val) ? ' selected' : '')}
-                aria-pressed={context.includes(val)}
-                onClick={() => setContext((c) => (c.includes(val) ? c.filter((x) => x !== val) : [...c, val]))}>
-                {label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        <label className="field">
-          <span className="label">One optional sentence</span>
-          <textarea value={note} maxLength={500} rows={2} onChange={(e) => setNote(e.target.value)}
-            placeholder="What helped, what was difficult, or what the child communicated" />
-        </label>
-
-        <button type="submit" className="submit" disabled={!occurrence || busy}>{busy ? 'Saving...' : 'Save log'}</button>
-
-        {result && (
-          <div className={'result ' + (result.status === 201 ? 'ok' : 'error')} role="status">
-            <strong>
-              {result.status === 201 ? 'Saved' : `Error ${result.status || ''}`}
-              {result.data?.code ? ` (${result.data.code})` : ''}
-            </strong>
-            {result.status !== 201 && <p>{result.data?.message}</p>}
-            <pre>{JSON.stringify(result.data, null, 2)}</pre>
-          </div>
-        )}
-      </form>
-    </main>
-  );
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const on = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return hash === '#/parent-log' ? <ParentQuickLog /> : <ChildApp />;
 }
