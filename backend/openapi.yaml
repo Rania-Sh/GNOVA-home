@@ -3,6 +3,8 @@ info:
   title: G-NOVA Home API
   version: 0.2.0
   description: 'Implemented endpoints: the parent quick log (includes "not today") and reading a saved entry back.
+    Child Mode and Nova endpoints marked (planned) / x-implemented: false are the agreed contract
+    that the frontend and backend build against; they are not implemented yet.
     Synthetic data only.
 
 
@@ -109,6 +111,569 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Validation'
+  # ---------------- Child Mode (spec 3.10) - planned ----------------
+  /children/{childId}/today:
+    get:
+      tags: [Child Mode]
+      summary: My Day - Now / Next / Later
+      operationId: getToday
+      description: 'Parents only (Child Mode runs in the parent session). Until the weekly plan (Parent Mode) exists,
+        Now / Next / Later are the next steps of one routine: the child''s routine for today''s day type (weekday or
+        weekend, in the family time zone APP_TIME_ZONE, weekend days WEEKEND_DAYS), else a weekday routine; morning
+        routines first. Steps done or skipped in today''s runs are left out. plan_b is null until the weekly plan
+        exists. plan_changed_today is true when the routine was edited today. routine_id is the routine to start a
+        run on; run_id is today''s run in progress, if any.'
+      parameters:
+      - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /children/{childId}/routines:
+    get:
+      tags: [Child Mode]
+      summary: List routines
+      operationId: listRoutines
+      description: Parent or therapist linked to the child. Steps are returned in order.
+      parameters:
+      - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Routine'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Child Mode]
+      summary: Create routine
+      operationId: createRoutine
+      description: 'Parents create family routines freely (origin=family). Setting goal_id (a clinical link)
+        requires a therapist; a parent sending goal_id gets 403. A routine created by a therapist has origin=clinician.'
+      parameters:
+      - $ref: '#/components/parameters/ChildId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineCreate'
+            examples:
+              morning:
+                summary: Morning routine
+                value:
+                  name: Morning routine
+                  type: morning
+                  day_type: weekday
+                  steps:
+                  - {order: 1, label: Breakfast, symbol: bowl}
+                  - {order: 2, label: Clothes, symbol: shirt}
+                  - {order: 3, label: My bag, symbol: bag}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /routines/{routineId}:
+    patch:
+      tags: [Child Mode]
+      summary: Update routine / reorder steps
+      operationId: updateRoutine
+      description: 'Every field is optional; send at least one. Parents can rename, reorder or substitute steps,
+        also on a therapist routine. Adding or changing goal_id needs a therapist (403 for a parent). When steps are
+        sent they replace the whole list: a step sent with its id is updated and keeps its id, a step without an id
+        is new, a current step left out is removed. Removed steps are kept in the database (with their history),
+        only hidden. A step id from another routine is 422.'
+      parameters:
+      - $ref: '#/components/parameters/RoutineId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineCreate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Routine'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+    delete:
+      tags: [Child Mode]
+      summary: Delete routine
+      operationId: deleteRoutine
+      description: 'Parents can delete only family routines they created (origin=family). Routines from the
+        therapist (origin=clinician) can be deleted only by a therapist; otherwise 403. Team decision: a therapist
+        can delete only clinician routines. The routine is hidden, not erased: its runs and step history stay.'
+      parameters:
+      - $ref: '#/components/parameters/RoutineId'
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /routines/{routineId}/runs:
+    post:
+      tags: [Child Mode]
+      summary: Start routine run
+      operationId: startRoutineRun
+      description: 'Parent session only (Child Mode runs inside it). Starting a run stops the routine''s other run in
+        progress (status stopped), so there is one current run per routine. A deleted routine is 404.'
+      parameters:
+      - $ref: '#/components/parameters/RoutineId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoutineRunCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /routine-runs/{runId}/steps/{stepId}/events:
+    post:
+      tags: [Child Mode]
+      summary: Step action - done / need help / skip
+      operationId: createStepEvent
+      description: 'Parent session only. need_help and skip are never recorded as failure. Idempotent on client_id
+        (409 with details.existing_id). The step must belong to the run''s routine (otherwise 404); a step removed
+        since the run started still counts. When every current step has a done or skip in the run, the run becomes
+        finished. Late events (offline) on a finished or stopped run are still saved. occurred_at defaults to now
+        and cannot be in the future.'
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: stepId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StepEventCreate'
+      responses:
+        '204':
+          description: Saved
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DuplicateClientId'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /children/{childId}/child-events:
+    post:
+      tags: [Child Mode]
+      summary: (planned) Child answer or action with Nova
+      operationId: createChildEvent
+      x-implemented: false
+      description: 'help, break, stop, done, yes, not_yet, dont_want, liked_it, okay, not_for_me and the feelings
+        good, tired, too_loud, need_space. Voice or tap (input_method). Only the matched word is stored, never
+        audio. dont_want starts the parent''s Plan B. help, break and stop are never recorded as failure.
+        Stored with source_type=child. Idempotent on client_id (409).'
+      parameters:
+      - $ref: '#/components/parameters/ChildId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChildEventCreate'
+            examples:
+              helpByVoice:
+                summary: Maya says "help me"
+                value:
+                  type: help
+                  input_method: voice
+                  said_word: help me
+                  routine_step_id: aaaaaaaa-0000-4000-8000-000000000103
+                  client_id: tablet-0001
+              tooLoud:
+                summary: Maya taps "too loud"
+                value:
+                  type: too_loud
+                  input_method: tap
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildEvent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DuplicateClientId'
+        '422':
+          $ref: '#/components/responses/Validation'
+    get:
+      tags: [Child Mode]
+      summary: (planned) List child events (child perspective)
+      operationId: listChildEvents
+      x-implemented: false
+      description: 'Newest first. A therapist sees them only when the family consented to
+        share_child_voice_with_clinician (until the consent table exists: parents only).'
+      parameters:
+      - $ref: '#/components/parameters/ChildId'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: from
+        in: query
+        schema: {type: string, format: date-time}
+      - name: to
+        in: query
+        schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChildEventPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /children/{childId}/achievements:
+    get:
+      tags: [Child Mode]
+      summary: (planned) My Progress Garden
+      operationId: listAchievements
+      x-implemented: false
+      description: 'Child-facing, shown in Child Mode (parent session). Returns an empty list when the garden is
+        hidden (accessibility profile show_garden=false). No streaks, scores or rankings.'
+      parameters:
+      - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Achievement'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  # ---------------- Nova (spec 3.11) - planned ----------------
+  /children/{childId}/avatar:
+    get:
+      tags: [Nova]
+      summary: Get Nova settings
+      operationId: getAvatarSettings
+      description: Parents linked to the child only. A child with no saved settings gets the defaults.
+      parameters:
+      - $ref: '#/components/parameters/ChildId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Nova]
+      summary: Update Nova settings (voice input, talking speed, text, sound, animation)
+      operationId: updateAvatarSettings
+      description: 'Every field is optional: fields that are left out keep their current value. character is read-only
+        (only "nova" is accepted). Unknown fields are rejected with 422. Parents linked to the child only.'
+      parameters:
+      - $ref: '#/components/parameters/ChildId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarSettings'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarSettings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /children/{childId}/avatar/phrase-pack:
+    get:
+      tags: [Nova]
+      summary: Download the approved phrase pack for the child
+      operationId: getPhrasePack
+      description: 'Only status=approved phrases. Each phrase lists the words the child can answer with
+        (expected_words), each with a picture for tapping. Cached on the device; no AI call at runtime.
+        language and reading_level default to the child''s accessibility profile.'
+      parameters:
+      - $ref: '#/components/parameters/ChildId'
+      - name: language
+        in: query
+        schema: {type: string, enum: [en, ar, he]}
+      - name: reading_level
+        in: query
+        schema: {type: string, enum: [pre_reader, basic, standard]}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarPhrasePack'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /avatar-phrases:
+    get:
+      tags: [Nova]
+      summary: (planned) List phrase library (therapist)
+      operationId: listAvatarPhrases
+      x-implemented: false
+      parameters:
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - name: status
+        in: query
+        schema: {type: string, enum: [draft, approved, retired]}
+      - name: trigger
+        in: query
+        schema:
+          $ref: '#/components/schemas/PhraseTrigger'
+      - name: language
+        in: query
+        schema: {type: string, enum: [en, ar, he]}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarPhrasePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Validation'
+    post:
+      tags: [Nova]
+      summary: (planned) Create phrase draft (therapist)
+      operationId: createAvatarPhrase
+      x-implemented: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarPhraseCreate'
+      responses:
+        '201':
+          description: Created (status=draft)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarPhrase'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /avatar-phrases/{phraseId}/approve:
+    post:
+      tags: [Nova]
+      summary: (planned) Approve phrase - human approval before it reaches a child (therapist)
+      operationId: approveAvatarPhrase
+      x-implemented: false
+      parameters:
+      - $ref: '#/components/parameters/PhraseId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarPhrase'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /avatar-phrases/{phraseId}/retire:
+    post:
+      tags: [Nova]
+      summary: (planned) Retire phrase (therapist)
+      operationId: retireAvatarPhrase
+      x-implemented: false
+      parameters:
+      - $ref: '#/components/parameters/PhraseId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarPhrase'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  # ---------------- Parent gate (spec 3.2) - planned ----------------
+  /me/parent-gate/pin:
+    put:
+      tags: [Child Mode]
+      summary: (planned) Set or change the parent-gate PIN
+      operationId: setParentGatePin
+      x-implemented: false
+      description: Parents only. The PIN is stored hashed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentGatePin'
+      responses:
+        '204':
+          description: Saved
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Validation'
+  /me/parent-gate/verify:
+    post:
+      tags: [Child Mode]
+      summary: (planned) Verify PIN to leave Child Mode
+      operationId: verifyParentGatePin
+      x-implemented: false
+      description: 'Returns verified=false (not an error) for a wrong PIN. A correct PIN returns a short-lived
+        gate_token (minutes) that allows leaving Child Mode.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParentGatePin'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GateVerifyResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Validation'
 components:
   securitySchemes:
     bearerAuth:
@@ -116,6 +681,32 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: The demo uses fixed tokens; the real system will issue JWTs from POST /auth/login.
+  parameters:
+    ChildId:
+      name: childId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+      example: 11111111-1111-4111-8111-111111111111
+    RoutineId:
+      name: routineId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+      example: aaaaaaaa-0000-4000-8000-000000000001
+    PhraseId:
+      name: phraseId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+    Cursor:
+      name: cursor
+      in: query
+      schema: {type: string}
   schemas:
     ActivityLogCreate:
       type: object
@@ -303,6 +894,278 @@ components:
       required:
       - code
       - message
+    # ---------------- Child Mode / Nova models (spec 4.2, 4.3) ----------------
+    Language:
+      type: string
+      enum: [en, ar, he]
+    InputMethod:
+      type: string
+      enum: [voice, tap]
+      description: How the child answered Nova. Audio itself is never stored.
+    ChildEventType:
+      type: string
+      enum: [help, break, stop, done, 'yes', not_yet, dont_want, liked_it, okay, not_for_me, good, tired, too_loud, need_space]
+    PhraseTrigger:
+      type: string
+      enum: [routine_start, step_start, step_done, need_help, skip, break, resume_after_break, plan_changed,
+        idle_offer_help, routine_finished, mission_intro, mission_stopped, plan_b_offer, voice_no_match]
+    PhraseCategory:
+      type: string
+      enum: [greeting, step_intro, effort_recognition, help_offer, break_support, change_notice, closing]
+    ItemRef:
+      type: object
+      properties:
+        kind: {type: string, enum: [routine_step, mission]}
+        id: {type: string, format: uuid}
+        label: {type: string}
+        symbol: {type: string, nullable: true}
+        image_url: {type: string, nullable: true}
+    TodayItem:
+      description: 'ItemRef plus the Plan B the parent chose for it (team proposal: the spec text says each item
+        comes "with its Plan B" but ItemRef has no field for it).'
+      allOf:
+      - $ref: '#/components/schemas/ItemRef'
+      - type: object
+        properties:
+          plan_b:
+            allOf:
+            - $ref: '#/components/schemas/ItemRef'
+            nullable: true
+    TodayView:
+      type: object
+      required: [child_id, date]
+      properties:
+        child_id: {type: string, format: uuid}
+        date: {type: string, format: date}
+        now:
+          allOf:
+          - $ref: '#/components/schemas/TodayItem'
+          nullable: true
+        next:
+          allOf:
+          - $ref: '#/components/schemas/TodayItem'
+          nullable: true
+        later:
+          allOf:
+          - $ref: '#/components/schemas/TodayItem'
+          nullable: true
+        plan_changed_today: {type: boolean}
+        low_stimulation: {type: boolean}
+        routine_id: {type: string, format: uuid, nullable: true, description: 'Team addition: the routine to start a run on.'}
+        run_id: {type: string, format: uuid, nullable: true, description: 'Team addition: today''s run in progress, if any.'}
+    RoutineStep:
+      type: object
+      additionalProperties: false
+      required: [order, label]
+      properties:
+        id: {type: string, format: uuid, description: Send it on PATCH to keep an existing step.}
+        order: {type: integer, minimum: 1}
+        label: {type: string, minLength: 1, maxLength: 80}
+        symbol: {type: string, nullable: true, maxLength: 50}
+        image_url: {type: string, nullable: true, maxLength: 500}
+        audio_url: {type: string, nullable: true, maxLength: 500}
+        timer_seconds: {type: integer, nullable: true, minimum: 1, maximum: 3600}
+    RoutineCreate:
+      type: object
+      additionalProperties: false
+      required: [name, steps]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        type: {type: string, enum: [morning, school_return, evening, bedtime, custom], default: custom}
+        day_type: {type: string, enum: [weekday, weekend, school_holiday, low_energy], default: weekday}
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/RoutineStep'
+        goal_id: {type: string, format: uuid, nullable: true, description: Therapists only.}
+    Routine:
+      type: object
+      required: [id, child_id, name, steps]
+      properties:
+        id: {type: string, format: uuid}
+        child_id: {type: string, format: uuid}
+        name: {type: string}
+        type: {type: string, enum: [morning, school_return, evening, bedtime, custom]}
+        day_type: {type: string, enum: [weekday, weekend, school_holiday, low_energy]}
+        origin: {type: string, enum: [family, clinician]}
+        goal_id: {type: string, format: uuid, nullable: true}
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineStep'
+    RoutineRunCreate:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      properties:
+        mode: {type: string, enum: [child_autonomy, family_co_play]}
+    RoutineRun:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        routine_id: {type: string, format: uuid}
+        mode: {type: string, enum: [child_autonomy, family_co_play]}
+        started_at: {type: string, format: date-time}
+        status: {type: string, enum: [in_progress, finished, stopped]}
+    StepEventCreate:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: {type: string, enum: [done, need_help, skip]}
+        occurred_at: {type: string, format: date-time}
+        client_id: {type: string, maxLength: 100, description: Client-generated idempotency key (offline sync).}
+    ChildEventCreate:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          $ref: '#/components/schemas/ChildEventType'
+        input_method:
+          $ref: '#/components/schemas/InputMethod'
+        said_word: {type: string, nullable: true, maxLength: 100, description: The matched expected word only. Audio is never sent to the API.}
+        mission_assignment_id: {type: string, format: uuid, nullable: true}
+        routine_step_id: {type: string, format: uuid, nullable: true}
+        occurred_at: {type: string, format: date-time}
+        client_id: {type: string, maxLength: 100}
+    ChildEvent:
+      type: object
+      required: [id, type]
+      properties:
+        id: {type: string, format: uuid}
+        child_id: {type: string, format: uuid}
+        type:
+          $ref: '#/components/schemas/ChildEventType'
+        input_method:
+          $ref: '#/components/schemas/InputMethod'
+        said_word: {type: string, nullable: true}
+        mission_assignment_id: {type: string, format: uuid, nullable: true}
+        routine_step_id: {type: string, format: uuid, nullable: true}
+        source_type: {type: string, enum: [child]}
+        occurred_at: {type: string, format: date-time}
+    ChildEventPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChildEvent'
+        next_cursor: {type: string, nullable: true}
+    Achievement:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [participation, self_advocacy, preferred_activity]}
+        label: {type: string}
+        achieved_at: {type: string, format: date-time}
+    AvatarSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean, description: Child or parent can turn the avatar off at any time.}
+        character: {type: string, enum: [nova], readOnly: true}
+        name: {type: string, maxLength: 30}
+        show_text: {type: boolean}
+        speak_phrases: {type: boolean}
+        animation_level: {type: string, enum: ['off', low, normal]}
+        voice_input_enabled: {type: boolean, description: Turns the microphone on or off. Tapping always works.}
+        talk_speed: {type: string, enum: [slow, normal]}
+    ExpectedWord:
+      type: object
+      required: [word, action]
+      properties:
+        word: {type: string, example: Help me}
+        picture: {type: string, description: Icon name or image_url shown as the tap button.}
+        action: {type: string, enum: ['yes', not_yet, dont_want, done, help, break, stop, custom]}
+    AvatarPhraseCreate:
+      type: object
+      additionalProperties: false
+      required: [category, trigger, language, text]
+      properties:
+        category:
+          $ref: '#/components/schemas/PhraseCategory'
+        trigger:
+          $ref: '#/components/schemas/PhraseTrigger'
+        language:
+          $ref: '#/components/schemas/Language'
+        reading_level: {type: string, enum: [pre_reader, basic, standard]}
+        text: {type: string, minLength: 1, maxLength: 300}
+        expected_words:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/ExpectedWord'
+        audio_url: {type: string, maxLength: 500}
+    AvatarPhrase:
+      type: object
+      required: [id, category, trigger, language, text, status]
+      properties:
+        id: {type: string, format: uuid}
+        category:
+          $ref: '#/components/schemas/PhraseCategory'
+        trigger:
+          $ref: '#/components/schemas/PhraseTrigger'
+        language:
+          $ref: '#/components/schemas/Language'
+        reading_level: {type: string, enum: [pre_reader, basic, standard], nullable: true}
+        text: {type: string}
+        expected_words:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExpectedWord'
+        audio_url: {type: string, nullable: true}
+        status: {type: string, enum: [draft, approved, retired]}
+        version: {type: integer}
+        approved_by: {type: string, format: uuid, nullable: true}
+        approved_at: {type: string, format: date-time, nullable: true}
+    AvatarPhrasePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvatarPhrase'
+        next_cursor: {type: string, nullable: true}
+    AvatarRules:
+      type: object
+      description: Anti-nagging rules the client must follow. Streaks and negative feedback are always false.
+      properties:
+        min_seconds_between_cues: {type: integer}
+        idle_seconds_before_offer: {type: integer}
+        max_idle_offers_per_step: {type: integer}
+        allow_streaks: {type: boolean, enum: [false]}
+        allow_negative_feedback: {type: boolean, enum: [false]}
+    AvatarPhrasePack:
+      type: object
+      description: Approved phrases only. The client picks a phrase locally by trigger, so it works offline.
+      required: [child_id, version, phrases, rules]
+      properties:
+        child_id: {type: string, format: uuid}
+        version: {type: integer}
+        language:
+          $ref: '#/components/schemas/Language'
+        generated_at: {type: string, format: date-time}
+        phrases:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvatarPhrase'
+        rules:
+          $ref: '#/components/schemas/AvatarRules'
+    ParentGatePin:
+      type: object
+      additionalProperties: false
+      required: [pin]
+      properties:
+        pin: {type: string, pattern: '^[0-9]{4,8}$', description: 4 to 8 digits.}
+    GateVerifyResult:
+      type: object
+      required: [verified]
+      properties:
+        verified: {type: boolean}
+        gate_token: {type: string, description: Short-lived token (minutes) allowing exit from Child Mode.}
   responses:
     BadRequest:
       description: Request body is not valid JSON
