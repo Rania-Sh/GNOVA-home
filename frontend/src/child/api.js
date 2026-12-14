@@ -1,0 +1,68 @@
+// The only file the screens use to reach the backend.
+//  - Reads: try the API; if the endpoint isn't built yet (404) or the server is off, use the last cached answer, then the mock.
+//  - Writes: go through the offline queue (client_id on every action, retried until the server has it).
+import { CHILD_ID, rawCall } from './http.js';
+import { send } from './queue.js';
+import { DEMO_PIN, MOCK_ACHIEVEMENTS, MOCK_AVATAR, MOCK_PACK, MOCK_ROUTINE, MOCK_TODAY } from './mock.js';
+
+const cacheKey = (k) => `gnova.child.cache.${k}`;
+const cacheGet = (k) => { try { return JSON.parse(localStorage.getItem(cacheKey(k))); } catch { return null; } };
+const cacheSet = (k, v) => { try { localStorage.setItem(cacheKey(k), JSON.stringify(v)); } catch { /* ignore */ } };
+
+async function read(path, key, mock) {
+  try {
+    const { status, data } = await rawCall('GET', path);
+    if (status === 200 && data) { cacheSet(key, data); return { data, source: 'api' }; }
+    if (![404, 501].includes(status)) console.warn('[child] GET', path, status);
+  } catch { /* offline */ }
+  const cached = cacheGet(key);
+  return cached ? { data: cached, source: 'cache' } : { data: mock, source: 'mock' };
+}
+
+const base = `/children/${CHILD_ID}`;
+const now = () => new Date().toISOString();
+
+export const getPhrasePack = (language) => read(`${base}/avatar/phrase-pack${language ? `?language=${language}` : ''}`, `pack.${language || 'default'}`, MOCK_PACK);
+export const getAvatar = () => read(`${base}/avatar`, 'avatar', MOCK_AVATAR);
+export const getToday = () => read(`${base}/today`, 'today', MOCK_TODAY);
+export const getAchievements = () => read(`${base}/achievements`, 'achievements', MOCK_ACHIEVEMENTS);
+export async function getRoutine() {
+  const { data } = await read(`${base}/routines`, 'routines', [MOCK_ROUTINE]);
+  return data.find((r) => r.type === 'morning' && r.day_type === 'weekday') || data[0] || MOCK_ROUTINE;
+}
+
+export async function saveAvatar(changes) {
+  try {
+    const { status, data } = await rawCall('PUT', `${base}/avatar`, changes);
+    if (status === 200) { cacheSet('avatar', data); return data; }
+  } catch { /* offline: keep the change locally */ }
+  const merged = { ...(cacheGet('avatar') || MOCK_AVATAR), ...changes };
+  cacheSet('avatar', merged);
+  return merged;
+}
+
+// Start a routine run. Needs the new run's id, so it is not queued: if the endpoint isn't there we use a local id.
+export async function startRun(routineId, mode = 'child_autonomy') {
+  try {
+    const { status, data } = await rawCall('POST', `/routines/${routineId}/runs`, { mode });
+    if (status === 201 && data?.id) return data;
+  } catch { /* offline */ }
+  return { id: `local-${crypto.randomUUID()}`, routine_id: routineId, mode, status: 'in_progress', local: true };
+}
+
+// Step action: done / need_help / skip (never recorded as failure).
+export const stepEvent = (runId, stepId, action) =>
+  send('POST', `/routine-runs/${runId}/steps/${stepId}/events`, { action, occurred_at: now() });
+
+// Child answer or action: help, break, stop, done, yes, not_yet, dont_want, liked_it, okay, not_for_me, good, tired, too_loud, need_space.
+// Only the matched word is sent, never audio.
+export const childEvent = (type, { word, method = 'tap', stepId } = {}) =>
+  send('POST', `${base}/child-events`, { type, input_method: method, said_word: word || undefined, routine_step_id: stepId || undefined, occurred_at: now() });
+
+export async function verifyPin(pin) {
+  try {
+    const { status, data } = await rawCall('POST', '/me/parent-gate/verify', { pin });
+    if (status === 200) return Boolean(data?.verified);
+  } catch { /* offline */ }
+  return pin === DEMO_PIN; // endpoint not built yet: demo PIN
+}

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { after, beforeEach, test } from 'node:test';
 import request from 'supertest';
+import { pool } from './db.js';
 import { DEMO_CHILD_ID, createApp, getAuditLog, resetData } from './server.js';
+
+// Users and child links are read from the database: run `npm run db:setup` once before testing.
+after(() => pool.end());
 
 const app = createApp();
 const LOGS_URL = `/api/v1/children/${DEMO_CHILD_ID}/activity-logs`;
