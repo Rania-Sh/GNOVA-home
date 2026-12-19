@@ -110,20 +110,33 @@ export function AlwaysBar() {
   );
 }
 
-export function TopBar() {
+// The G-NOVA logo (public/logo.png). It is on every screen: in the top bar, on the calm screens and in the PIN box.
+export function Logo({ className = 'logo' }) {
+  return <img src="/logo.png" alt="G-NOVA" className={className} />;
+}
+
+// "Back to my day" at the top, next to the logo (screens that are not part of a routine, like Settings).
+function BackButton({ onBack }) {
+  const { lang } = useChild();
+  return <button className="ib back" onClick={onBack}><Icon name="back" size={20} />{t(lang).back}</button>;
+}
+
+export function TopBar({ onBack }) {
   const { today, go, askGate, lang, screen, lowStim } = useChild();
   const ui = t(lang);
   // calm view: only "Now" (fewer things on screen)
   const chips = (lowStim ? [today?.now] : [today?.now, today?.next, today?.later]).filter(Boolean);
   return (
     <header className="top">
-      <nav className="day" aria-label="Today">
+      <Logo />
+      {onBack && <BackButton onBack={onBack} />}
+      {chips.length > 0 && <nav className="day" aria-label="Today">
         {chips.map((c, i) => (
           <span key={c.id + i} className={'dc' + (i === 0 ? ' now' : '')} aria-current={i === 0 ? 'step' : undefined}>
             <span className="di"><Icon name={c.symbol || 'star'} size={20} /></span>{c.label}
           </span>
         ))}
-      </nav>
+      </nav>}
       <div style={{ flex: 1 }} />
       <button className="ib" onClick={() => go('missions')}><Icon name="star" size={20} />{ui.missions}</button>
       {today?.plan_changed_today && <button className="ib warn" onClick={() => go('change')}><Icon name="change" size={20} />{ui.changed}</button>}
@@ -134,12 +147,13 @@ export function TopBar() {
 }
 
 // The common layout: top bar, Nova + her bubble, answer bar, Help/Break/Stop.
-export function Stage({ mood = 'happy', phrase, oldPhrase, words, onPick, ack, children, calm = false, bare = false }) {
+export function Stage({ mood = 'happy', phrase, oldPhrase, words, onPick, ack, children, calm = false, bare = false, onBack }) {
   const { nudge, lowStim } = useChild();
   const list = words ?? wordsOf(phrase);
   return (
     <div className={'app' + (calm ? ' calm' : '') + (lowStim ? ' lowstim' : '')}>
-      {!bare && <TopBar />}
+      {/* bare screens (Calm, Stop, Settings) have fewer things on screen: only the logo, no buttons */}
+      {bare ? <header className="top"><Logo />{onBack && <BackButton onBack={onBack} />}</header> : <TopBar onBack={onBack} />}
       <section className="stage">
         <Nova mood={mood} />
         <div className="talk" aria-live="polite">
@@ -208,6 +222,7 @@ export function PinGate({ onSuccess, onCancel }) {
   return (
     <div className="gate" role="dialog" aria-modal="true" aria-label={ui.grownup}>
       <div className="gatebox">
+        <Logo className="logo gate-logo" />
         <Icon name="lock" size={36} />
         <h2>{title}</h2>
         <div className="dots" aria-live="polite">{pin.split('').map((_, i) => <i key={i} />)}</div>

@@ -1,5 +1,6 @@
 // Parent quick log screen (moved here from App.jsx; App.jsx now opens Child Mode). Calls POST /api/v1/children/{childId}/activity-logs
 import { useRef, useState } from 'react';
+import './child/child.css'; // same colours and font as Child Mode (styles.css uses its variables)
 
 const DEMO_CHILD_ID = '11111111-1111-4111-8111-111111111111';
 const DEMO_USERS = [
@@ -89,6 +90,8 @@ export default function ParentQuickLog() {
           <h1>G-NOVA Home</h1>
           <p className="subtitle">Parent quick log. Demo with synthetic data only.</p>
         </div>
+        {/* back to the main screen (Child Mode). Going in needs no PIN; only leaving Child Mode does */}
+        <a href="#/" className="back-link">&larr; Back to Child Mode</a>
       </header>
       <form onSubmit={submit} className="card">
         <label className="field">

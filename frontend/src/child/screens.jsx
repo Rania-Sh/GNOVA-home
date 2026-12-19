@@ -246,7 +246,7 @@ export function Settings() {
     <div className="seg">{opts.map(([v, l]) => <button key={v} className={a[k] === v ? 'sel' : ''} aria-pressed={a[k] === v} onClick={() => set({ [k]: v })}>{l}</button>)}</div>
   );
   return (
-    <Stage mood="curious" words={[]} phrase={null} bare>
+    <Stage mood="curious" words={[]} phrase={null} bare onBack={() => c.go('myday')}>
       <h1 className="title">{ui.settings}</h1>
       <div className="panel">
         <Toggle k="enabled" label={ui.novaOn} />
@@ -258,7 +258,6 @@ export function Settings() {
         <div className="row"><span>{ui.language}</span>
           <div className="seg">{[['en', 'English'], ['he', 'עברית'], ['ar', 'العربية']].map(([v, l]) => <button key={v} className={c.lang === v ? 'sel' : ''} onClick={() => c.setLanguage(v)}>{l}</button>)}</div></div>
       </div>
-      <button className="big" onClick={() => c.go('myday')}><Icon name="back" />{ui.back}</button>
     </Stage>
   );
 }

@@ -5,7 +5,8 @@
 //   Talking mouths: 'small' (closed) · 'mid' (half open) · 'wide' (open)
 
 const C = {
-  line: '#17524F', fur: '#A8DFD3', belly: '#F2FAF7', earIn: '#F4C6C0', cheek: '#E8B4AC',
+  // G-NOVA colours: outline = dark brand blue, fur = brand sky blue (#84B1D9), belly = its lightest tint
+  line: '#3A5A9C', fur: '#A9C8E6', belly: '#F3F7FC', earIn: '#F4C6C0', cheek: '#E8B4AC',
   ink: '#1E2A36', nose: '#F2A097', star: '#F7C948', starLine: '#B9850F',
 };
 const stroke = { stroke: C.line, strokeWidth: 4 };

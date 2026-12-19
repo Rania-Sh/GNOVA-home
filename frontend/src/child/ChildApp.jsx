@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './child.css';
 import { ChildCtx } from './ctx.js';
-import { PinGate } from './components.jsx';
+import { PinGate, Logo } from './components.jsx';
 import Icon from './icons.jsx';
 import { Calm, Change, Feelings, Finish, Garden, Help, Missions, MyDay, PlanB, Routine, Settings, StopScreen } from './screens.jsx';
 import { childEvent, getAvatar, getPhrasePack, getToday } from './api.js';
@@ -76,7 +76,7 @@ export default function ChildApp() {
     doStop: () => { sendEvent('stop'); go('stop'); },
   }), [pack, avatar, today, language, screen, nudge, speaking, go, speakPhrase, loadPack, sendEvent]);
 
-  if (!pack || !avatar) return <div className="loading">{t(language).loading}</div>;
+  if (!pack || !avatar) return <div className="loading"><Logo /><span>{t(language).loading}</span></div>;
   const Screen = SCREENS[screen.name] || MyDay;
   return (
     <ChildCtx.Provider value={api}>
