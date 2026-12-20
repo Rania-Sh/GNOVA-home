@@ -43,9 +43,14 @@ export function getAuditLog() {
 function recordAudit(user, action, entryId) {
   audit.push({ at: new Date().toISOString(), actor_id: user.id, actor_role: user.role, action, entry_id: entryId });
 }
+const isEmpty = (v) =>
+  v === null ||
+  v === undefined ||
+  (typeof v === 'string' && v.trim() === '') ||
+  (Array.isArray(v) && v.length === 0);
 
 // ---------- validation (matches ActivityLogCreate in openapi.yaml) ----------
-const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000; // a phone clock may be a few minutes ahead
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 const ActivityLogCreate = z
   .object({
@@ -58,7 +63,7 @@ const ActivityLogCreate = z
     not_today_reason: z.string().max(200).nullable().optional(),
     note: z.string().max(500).nullable().optional(), // one optional sentence
     occurred_at: z.string().datetime({ offset: true }).nullable().optional(),
-    client_id: z.string().max(100).nullable().optional(), // idempotency key (offline sync)
+    client_id: z.string().min(1).max(100).nullable().optional(), // idempotency key (offline sync)
   })
   .strict() // unknown fields are rejected (422), never silently dropped
   .superRefine((v, ctx) => {
@@ -90,6 +95,7 @@ export function createApp() {
 
   app.post('/api/v1/children/:childId/activity-logs', asyncRoute(async (req, res) => {
     // 1-3. who is calling? parents only, and only for a child linked to this parent
+    
     const user = await authenticate(req);
     requireRole(user, 'parent');
     const childId = parse(z.string().uuid(), req.params.childId);
@@ -116,7 +122,7 @@ export function createApp() {
       occurred_at: body.occurred_at ? new Date(body.occurred_at).toISOString() : now,
       created_at: now,
       // exactly what the parent submitted (empty fields left out; unknown fields are rejected above)
-      original_content: Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null && v !== undefined)),
+      original_content: Object.fromEntries(Object.entries(body).filter(([, v]) => !isEmpty(v))),
       structured_content: null,
       ai_transformation: null,
       certainty: 'reported',
