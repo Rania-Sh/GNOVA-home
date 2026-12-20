@@ -1,6 +1,7 @@
 // The only file the screens use to reach the backend.
 //  - Reads: try the API; if the endpoint isn't built yet (404) or the server is off, use the last cached answer, then the mock.
 //  - Writes: go through the offline queue (client_id on every action, retried until the server has it).
+import { newId } from './uuid.js';
 import { CHILD_ID, rawCall } from './http.js';
 import { send } from './queue.js';
 import { DEMO_PIN, MOCK_ACHIEVEMENTS, MOCK_AVATAR, MOCK_PACK, MOCK_ROUTINE, MOCK_TODAY } from './mock.js';
@@ -47,7 +48,7 @@ export async function startRun(routineId, mode = 'child_autonomy') {
     const { status, data } = await rawCall('POST', `/routines/${routineId}/runs`, { mode });
     if (status === 201 && data?.id) return data;
   } catch { /* offline */ }
-  return { id: `local-${crypto.randomUUID()}`, routine_id: routineId, mode, status: 'in_progress', local: true };
+  return { id: `local-${newId()}`, routine_id: routineId, mode, status: 'in_progress', local: true };
 }
 
 // Step action: done / need_help / skip (never recorded as failure).

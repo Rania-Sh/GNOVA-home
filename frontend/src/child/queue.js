@@ -1,5 +1,8 @@
 // Offline writes: every action gets a client_id and is kept in localStorage until the server accepts it.
 // The server treats the same client_id as the same action (409 = already saved), so retries never duplicate.
+import { newId } from './uuid.js';
+
+
 import { rawCall } from './http.js';
 
 const KEY = 'gnova.child.queue.v1';
@@ -20,7 +23,7 @@ async function attempt(job) {
 }
 
 export async function send(method, path, body = {}) {
-  const job = { method, path, body: { ...body, client_id: body.client_id ?? crypto.randomUUID() } };
+  const job = { method, path, body: { ...body, client_id: body.client_id ?? newId() } };
   if ((await attempt(job)) === 'retry') { write([...read(), job]); return { queued: true }; }
   return { queued: false };
 }
@@ -29,10 +32,11 @@ let flushing = false;
 export async function flush() {
   if (flushing) return;
   flushing = true;
-  const keep = [];
-  for (const job of read()) if ((await attempt(job)) === 'retry') keep.push(job);
-  write(keep);
-  flushing = false;
+  try {
+    const sent = new Set();
+    for (const job of read()) if ((await attempt(job)) === 'done') sent.add(job.body.client_id);
+    write(read().filter((j) => !sent.has(j.body.client_id))); // anything added meanwhile stays
+  } finally { flushing = false; }
 }
 export const pending = () => read().length;
 
