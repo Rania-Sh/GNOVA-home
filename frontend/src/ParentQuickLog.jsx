@@ -1,5 +1,6 @@
 // Parent quick log screen (moved here from App.jsx; App.jsx now opens Child Mode). Calls POST /api/v1/children/{childId}/activity-logs
 import { useRef, useState } from 'react';
+import { newId } from './child/uuid.js'; // crypto.randomUUID() is missing over plain http on a LAN address (#11 item 4)
 import './child/child.css'; // same colours and font as Child Mode (styles.css uses its variables)
 
 const DEMO_CHILD_ID = '11111111-1111-4111-8111-111111111111';
@@ -45,7 +46,10 @@ export default function ParentQuickLog() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
-  const clientId = useRef(crypto.randomUUID()); // same id on a retry, new id after a success
+  // client_id rule: a retry of the SAME form keeps the same id (the server saves it once).
+  // If the form was changed since the last try, it is a different log, so it gets a new id.
+  const clientId = useRef(newId());
+  const lastTry = useRef(null); // the form content of the last try that has no confirmed answer yet
 
   function pickOccurrence(value) {
     setOccurrence(value);
@@ -56,20 +60,26 @@ export default function ParentQuickLog() {
     e.preventDefault();
     if (!occurrence) return;
     setBusy(true);
-    const body = {
+    const fields = {
       occurrence, participation, comfort, context,
       not_today_reason: occurrence === 'not_today' && reason.trim() ? reason.trim() : null,
       note: note.trim() || null,
-      client_id: clientId.current,
     };
+    const content = JSON.stringify(fields);
+    if (lastTry.current !== null && lastTry.current !== content) clientId.current = newId(); // edited after a try
+    lastTry.current = content;
+    const body = { ...fields, client_id: clientId.current };
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetch(`/api/v1/children/${DEMO_CHILD_ID}/activity-logs`, { method: 'POST', headers, body: JSON.stringify(body) });
       const data = await res.json().catch(() => null);
-      setResult({ status: res.status, data });
-      if (res.status === 201) {
-        clientId.current = crypto.randomUUID();
+      // 409 duplicate_client_id = this exact log was saved before (the answer to an earlier try was lost)
+      const saved = res.status === 201 || (res.status === 409 && data?.code === 'duplicate_client_id');
+      setResult({ status: res.status, data, saved });
+      if (saved) {
+        clientId.current = newId();
+        lastTry.current = null;
         setOccurrence(null); setParticipation(null); setComfort(null); setContext([]); setReason(''); setNote('');
       }
     } catch {
@@ -134,12 +144,13 @@ export default function ParentQuickLog() {
         <button type="submit" className="submit" disabled={!occurrence || busy}>{busy ? 'Saving...' : 'Save log'}</button>
 
         {result && (
-          <div className={'result ' + (result.status === 201 ? 'ok' : 'error')} role="status">
+          <div className={'result ' + (result.saved ? 'ok' : 'error')} role="status">
             <strong>
-              {result.status === 201 ? 'Saved' : `Error ${result.status || ''}`}
+              {result.status === 201 ? 'Saved' : result.saved ? 'Already saved' : `Error ${result.status || ''}`}
               {result.data?.code ? ` (${result.data.code})` : ''}
             </strong>
-            {result.status !== 201 && <p>{result.data?.message}</p>}
+            {result.saved && result.status === 409 && <p>This log reached the server on an earlier try, so it is saved once.</p>}
+            {!result.saved && <p>{result.data?.message}</p>}
             <pre>{JSON.stringify(result.data, null, 2)}</pre>
           </div>
         )}
